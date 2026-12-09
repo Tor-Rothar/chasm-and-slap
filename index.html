@@ -109,6 +109,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 12px
     <label class="tg"><input type="checkbox" data-s="ens" checked> Ensemble choisi</label>
     <label class="tg"><input type="checkbox" data-s="all"> Tout révéler</label>
     <label class="tg"><input type="checkbox" data-s="pwd"> Mots de passe</label>
+    <label class="tg"><input type="checkbox" data-s="res" checked> Salles résolues</label>
   </div>
   <h3>Joueurs — touchez un pion sur le plateau pour ses options</h3>
   <div id="pjList"></div>
@@ -117,6 +118,8 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 12px
   <div id="monInfo" style="font-size:12px;color:var(--mute);margin-top:4px"></div>
   <h3>PNJ (neutres, alliés, ennemis)</h3>
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button id="npcNew">Créer un PNJ</button></div>
+  <h3>Salle affichée</h3>
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span id="resInfo" style="font-size:13px"></span><button id="resTog">Basculer résolue / irrésolue</button></div>
   <h3>Obstacles et ensembles</h3>
   <select id="lkSel" aria-label="Obstacle"></select>
   <div id="lkInfo"></div>
@@ -146,6 +149,19 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 12px
 </style>
 <div id="sheet" class="ov" role="dialog" aria-label="Fiche de personnage"></div>
 <div id="abar" class="ov on" aria-live="polite"></div>
+<style>
+#ini{position:absolute;top:8px;left:10px;right:10px;display:none;justify-content:center;pointer-events:none;z-index:2}
+#ini.on{display:flex}
+#ini .bar{display:flex;align-items:center;gap:6px;background:rgba(22,19,26,.94);border:1px solid var(--line);border-radius:999px;padding:5px 10px;max-width:100%;overflow-x:auto;pointer-events:auto;box-shadow:0 6px 20px #0008}
+#ini .rd{font-size:12px;color:var(--mute);white-space:nowrap;margin-right:4px}#ini .rd b{color:var(--gold)}
+#ini .it{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:44px;opacity:.85}
+#ini .tk{width:34px;height:34px;border-radius:50%;background:#555 center/cover;border:3px solid #888;display:grid;place-items:center;font:700 13px system-ui;color:#111}
+#ini .nm{font-size:10px;color:var(--mute);max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ini .it.cur{opacity:1}#ini .it.cur .tk{width:44px;height:44px;box-shadow:0 0 0 3px var(--gold)}#ini .it.cur .nm{color:var(--gold);font-weight:700}
+#ini .it.out{opacity:.35}
+#ini .sep{color:var(--mute);font-size:14px}
+</style>
+<div id="ini" aria-label="Ordre de jeu"></div>
 <style>
 #create{position:absolute;inset:0;z-index:5;background:var(--bg);overflow:auto;padding:16px max(16px,4vw);display:none}
 #create.on{display:block}
@@ -245,8 +261,8 @@ const LINK_COL={key:'#d9a441',pwd:'#d0574a',riddle:'#d0574a',lever:'#a07be0',fre
 const COLORS=['#d9a441','#5fb0e8','#e86f5f','#7bd07b','#c58be8','#e8c35f','#5fe0d0','#e88fb8'];
 const GCOL=(i,a=1)=>`hsla(${(i*67+20)%360},48%,46%,${a})`;
 const SPAWN=[[15,11],[16,11],[14,11],[17,11],[13,11],[18,11],[14,10],[17,10]];
-const S={D:null,G:null,role:null,slot:1,sel:1,follow:1,view:{f:0,rx:0,ry:0},mapF:null,show:{col:1,name:1,key:1,stele:1,guard:1,ens:1,all:0,pwd:0},link:-1,me:null,dj:'',code:'',net:'—'};
-let VIS=[],PATH={},PREV={},SEEN={},NR=null,note='',noteT=0;
+const S={D:null,G:null,role:null,slot:1,sel:1,follow:1,view:{f:0,rx:0,ry:0},mapF:null,show:{col:1,name:1,key:1,stele:1,guard:1,ens:1,all:0,pwd:0,res:1},link:-1,me:null,dj:'',code:'',net:'—'};
+let RES=[],VIS=[],PATH={},PREV={},SEEN={},NR=null,note='',noteT=0;
 const $=id=>document.getElementById(id);
 const isMJ=()=>S.role==='mj'||S.role==='local';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -264,14 +280,14 @@ function flash(s){note=s;noteT=Date.now();render();setTimeout(render,3200)}
 // ================= moteur (MJ, autorité) =================
 function startGame(seed,role){
   S.D=genDungeon(seed);const st=S.D.floors[0].start;
-  S.G={v:3,seed:S.D.seed,dj:S.dj,pj:SPAWN.map((p,i)=>({n:i+1,on:i===0?1:0,f:0,rx:st.x,ry:st.y,x:p[0],y:p[1],tg:0,ctl:0,peer:null,imm:0})),inv:{k:[],p:[]},op:[],tk:[],dlg:null,log:[],vis:[],ch:[null,null,null,null,null,null,null,null],mo:[],np:[],ack:{},mid:0,cb:null,ask:null,rest:{s:2,l:0,d:0},rev:[],fl:0};
-  VIS=S.D.floors.map(()=>new Set());PATH={};markVis(pjOf(1));
+  S.G={v:3,seed:S.D.seed,dj:S.dj,pj:SPAWN.map((p,i)=>({n:i+1,on:i===0?1:0,f:0,rx:st.x,ry:st.y,x:p[0],y:p[1],tg:0,ctl:0,peer:null,imm:0})),inv:{k:[],p:[]},op:[],tk:[],dlg:null,log:[],vis:[],res:[],ch:[null,null,null,null,null,null,null,null],mo:[],np:[],ack:{},mid:0,cb:null,ask:null,rest:{s:2,l:0,d:0},rev:[],fl:0};
+  VIS=S.D.floors.map(()=>new Set());RES=S.D.floors.map(()=>new Set());PATH={};markVis(pjOf(1));
   S.role=role;S.sel=1;S.follow=1;
   addLog('Le groupe descend l’escalier de pierre. Le Gouffre s’ouvre sous vos pieds.');
   changed();
 }
 const markVis=p=>VIS[p.f].add(p.ry*FW+p.rx);
-function changed(){if(!S.G)return;if(isMJ()){checkCombat();S.G.vis=VIS.map(enc);save();publish()}render()}
+function changed(){if(!S.G)return;if(isMJ()){checkCombat();checkResolved();S.G.vis=VIS.map(enc);S.G.res=RES.map(enc);save();publish()}render()}
 const ON=(p,f,rx,ry)=>p.on&&p.f===f&&p.rx===rx&&p.ry===ry;
 const fmt=v=>String(Math.round(v*10)/10).replace('.',',');
 const tilesOf=p=>roomTiles(S.D,p.f,roomOf(p.f,p.rx,p.ry));
@@ -740,19 +756,30 @@ function stealthCheck(n){const s=sh(n),p=pjOf(n);if(!s.bf.hid)return;let any=fal
   for(const e of entsIn(p.f,p.rx,p.ry)){if(eSide(e)!=='foe'||!eActive(e))continue;any=true;const o=eObj(e),dd=e[0]==='m'?monStats(o.t,o.lv).dd:10+o.s.lv,r=die(20)+car(s,'dex');
     if(r<dd){delete s.bf.hid;addLog(`${eName(e)} repère ${pname(n)} (${r} contre ${dd}) !`);return}}
   if(any)addLog(`${pname(n)} passe inaperçu.`)}
+// ---- salles résolues / irrésolues ----
+// Une salle devient résolue quand un PJ s'y trouve hors combat et qu'aucune créature ou PNJ ennemi n'y est encore en vie.
+// On n'en garde alors que sa nature (générée par la graine) et ce drapeau : les créatures vaincues sont oubliées.
+const isRes=(f,rx,ry)=>!!RES[f]&&RES[f].has(ry*FW+rx);
+const foeAlive=(f,rx,ry)=>entsIn(f,rx,ry).some(e=>eSide(e)==='foe'&&eAlive(e));
+function setRes(f,rx,ry,on){const i=ry*FW+rx;if(on){if(RES[f].has(i))return;RES[f].add(i);
+    const before=S.G.mo.length;S.G.mo=S.G.mo.filter(m=>!(m.f===f&&m.rx===rx&&m.ry===ry&&m.pv<=0));
+    S.G.np=S.G.np.filter(q=>!(q.f===f&&q.rx===rx&&q.ry===ry&&q.att==='ennemi'&&q.s.ko))}
+  else RES[f].delete(i)}
+function checkResolved(){if(!RES.length)return;for(const p of S.G.pj){if(!p.on||isRes(p.f,p.rx,p.ry))continue;
+  if(S.G.cb&&inCbt(p))continue;if(!foeAlive(p.f,p.rx,p.ry))setRes(p.f,p.rx,p.ry,true)}}
 // ---- créatures et PNJ posés par le MJ ----
-function placeMon(t,lv,f,rx,ry,x,y){if(!MONSTERS[t])return;const ms=monStats(t,lv);
+function placeMon(t,lv,f,rx,ry,x,y){if(!MONSTERS[t])return;const ms=monStats(t,lv);setRes(f,rx,ry,false);
   S.G.mo.push({id:++S.G.mid,t,lv,f,rx,ry,x,y,pv:ms.pv,mx:ms.pv,calm:0});addLog(`Le MJ place : ${MONSTERS[t].nom} niveau ${lv}.`);
   const c=S.G.cb;if(c&&c.f===f&&c.rx===rx&&c.ry===ry)c.ord.push(['m',S.G.mid]);changed()}
 function removeMon(id){S.G.mo=S.G.mo.filter(m=>m.id!==id);dropFromOrder(['m',id]);changed()}
 function dropFromOrder(e){const c=S.G.cb;if(!c)return;const k=c.ord.findIndex(x=>same(x,e));if(k>=0){c.ord.splice(k,1);if(k<=c.i)c.i--}}
-function placeNpc(d,f,rx,ry,x,y){const s=newSheet();s.lv=Math.max(1,Math.min(20,d.lv|0||1));setBase(s,d);
+function placeNpc(d,f,rx,ry,x,y){if(d.att==='ennemi')setRes(f,rx,ry,false);const s=newSheet();s.lv=Math.max(1,Math.min(20,d.lv|0||1));setBase(s,d);
   s.pc=0;s.pk=0;s.c=d.c.slice();for(const id of d.sk)s.sk[id]=1;for(const id of (d.eq||[])){const sl=slotOf(id);if(sl)s.eq[sl]=id}
   const dv=derive(s);s.pv=dv.pvMax;s.pp=dv.ppMax;
   S.G.np.push({id:++S.G.mid,att:d.att,tg:0,calm:0,f,rx,ry,x,y,s});addLog(`Le MJ place ${s.nm} (${ATTITUDES[d.att].toLowerCase()}).`);
   const c=S.G.cb;if(c&&c.f===f&&c.rx===rx&&c.ry===ry&&d.att!=='neutre')c.ord.push(['n',S.G.mid]);changed()}
 function removeNpc(id){S.G.np=S.G.np.filter(q=>q.id!==id);dropFromOrder(['n',id]);changed()}
-function setAtt(id,att){const q=npcById(id);if(!q||!ATTITUDES[att])return;q.att=att;addLog(`${q.s.nm} devient ${ATTITUDES[att].toLowerCase()}.`);
+function setAtt(id,att){const q=npcById(id);if(!q||!ATTITUDES[att])return;q.att=att;if(att==='ennemi')setRes(q.f,q.rx,q.ry,false);addLog(`${q.s.nm} devient ${ATTITUDES[att].toLowerCase()}.`);
   const c=S.G.cb;if(c&&inCbt(q)&&att!=='neutre'&&!c.ord.some(x=>same(x,['n',id])))c.ord.push(['n',id]);changed()}
 
 // ================= réseau (présence d'un salon nommé) =================
@@ -837,7 +864,7 @@ function onPeersPJ(ch){
   if(!Array.isArray(st.pj)||st.pj.length!==8||!st.inv||!Array.isArray(st.vis))return;
   if(!Array.isArray(st.ch))st.ch=(S.G&&S.G.ch)||[null,null,null,null,null,null,null,null];if(!Array.isArray(st.mo))st.mo=(S.G&&S.G.mo)||[];if(!st.rest)st.rest=(S.G&&S.G.rest)||{s:2,l:0,d:0};if(st.cb===undefined)st.cb=null;if(st.ask===undefined)st.ask=null;if(!Array.isArray(st.rev))st.rev=[];if(!Array.isArray(st.np))st.np=(S.G&&S.G.np)||[];if(!st.ack)st.ack={};
   if(!S.D||S.D.seed!==st.seed)S.D=genDungeon(st.seed);
-  S.G=st;VIS=st.vis.map(dec);S.net=NR?NR.label:'en ligne';mjSeen=Date.now();
+  S.G=st;VIS=st.vis.map(dec);RES=S.D.floors.map((_,i)=>dec((st.res||[])[i]||''));S.net=NR?NR.label:'en ligne';mjSeen=Date.now();
   const ak=st.ack[S.slot];if(PEND&&ak&&ak[0]>=PEND.n){if(ak[1])flash(ak[1]);PEND=null}
   const mine=pjOf(S.slot);
   if(mine.peer&&S.me&&mine.peer!==S.me){S.clash=S.clash||Date.now();
@@ -859,7 +886,7 @@ function layout(){const st=$('stage'),w=st.clientWidth,h=st.clientHeight,wide=w>
   for(const id of ['sheet','mj','map']){const el=$(id);if(!el.classList.contains('on')||el.classList.contains('full'))continue;
     if(wide){if(id==='map')R=Math.max(R,el.offsetWidth+20);else L=Math.max(L,el.offsetWidth+20)}else B=Math.max(B,Math.round(h*.5))}
   Object.assign(cv.style,{left:L+'px',top:'0px',width:Math.max(50,w-L-R)+'px',height:Math.max(50,h-B)+'px'});
-  $('abar').style.left=(L+10)+'px';$('abar').style.bottom=(B+(wide?10:58))+'px';$('zoom').style.right=(R+10)+'px';$('zoom').style.bottom=(B+10)+'px';resize()}
+  $('abar').style.left=(L+10)+'px';$('ini').style.left=(L+10)+'px';$('ini').style.right=(R+10)+'px';$('abar').style.bottom=(B+(wide?10:58))+'px';$('zoom').style.right=(R+10)+'px';$('zoom').style.bottom=(B+10)+'px';resize()}
 addEventListener('resize',()=>layout());
 function resize(){const b=cv.getBoundingClientRect();W=b.width;H=b.height;dpr=window.devicePixelRatio||1;
   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);if(!zInit){zInit=1;TS=Math.min(innerWidth,innerHeight)<600?30:40}clampCam();render()}
@@ -979,6 +1006,7 @@ function drawMini(){
     if(mj)for(const id of o.items){const it=S.D.items[id];if(it.type==='key'&&sh.key&&!S.G.tk.includes(id)){mctx.fillStyle='#e8c35f';mctx.beginPath();mctx.moveTo(p+cs/2,q+3);mctx.lineTo(p+cs-4,q+cs/2);mctx.lineTo(p+cs/2,q+cs-3);mctx.lineTo(p+4,q+cs/2);mctx.fill()}
       if(it.type==='stele'&&sh.stele){mctx.fillStyle='#cfc8d8';mctx.fillRect(p+cs/2-2.5,q+3,5,cs-6)}}
     if(mj&&sh.guard&&o.guards.length){mctx.fillStyle='#d0574a';mctx.fillRect(p+3,q+3,4,4)}
+    if(mj&&sh.res&&isRes(f,o.x,o.y)){mctx.fillStyle='#9fd59a';mctx.beginPath();mctx.arc(p+cs-4.5,q+4.5,2.6,0,7);mctx.fill()}
     if(mj&&sh.stele&&o.lever){mctx.strokeStyle='#a07be0';mctx.lineWidth=1.5;mctx.strokeRect(p+2.5,q+2.5,cs-5,cs-5)}}
   if(mj&&sh.name)for(const g of S.D.groups){if(g.f!==f)continue;if(!all&&!vis.size)continue;const x=g.lx*cs+cs/2,y=g.ly*cs+cs/2;
     mctx.font='700 11px system-ui';mctx.textAlign='center';mctx.textBaseline='middle';mctx.lineWidth=3;mctx.strokeStyle='#000c';mctx.strokeText(g.name,x,y);mctx.fillStyle='#fff';mctx.fillText(g.name,x,y)}
@@ -996,7 +1024,7 @@ function render(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(!S.G)return
 function ui(){
   const {f,rx,ry}=S.view,room=roomOf(f,rx,ry);
   $('cFloor').textContent=f+1;$('cGroup').textContent=gname(room.g);
-  const L=LAYOUTS[room.layout]||LAYOUTS.vide;$('cLayout').innerHTML=`<b>${L[0]}</b> · salle ${rx+1}·${ry+1}`;
+  const L=LAYOUTS[room.layout]||LAYOUTS.vide;$('cLayout').innerHTML=`<b>${L[0]}</b> · salle ${rx+1}·${ry+1}`+(isMJ()?` · ${isRes(f,rx,ry)?'résolue':'irrésolue'}`:'');
   const soc=!!S.G.dlg,cbt=S.G.cb;$('cPhase').className='chip'+(soc||cbt?' soc':'');
   $('cPhase').innerHTML=`Phase <b>${cbt?'Combat · tour '+cbt.rd:soc?'Social':'Exploration'}</b>`;
   $('cNet').innerHTML=S.role==='pj'?`DJ <b>${esc(S.dj)}</b> · PJ ${S.slot} · ${esc(S.net)}`:S.role==='mj'?`DJ <b>${esc(S.dj)}</b> · ${esc(S.net)} · ${S.netPeers||0} joueur(s)`:'<b>Hors ligne</b> · MJ local';
@@ -1005,7 +1033,7 @@ function ui(){
   $('inv').innerHTML=`<span>Clefs : <b>${inv.k.length?inv.k.map(esc).join(', '):'aucune'}</b></span><span>Stèles : <b>${inv.p.length?inv.p.map(o=>(o.t==='hint'?'indice ':'')+esc(o.g)+' « '+esc(o.w)+' »').join(' · '):'aucune'}</b></span>`;
   const lg=$('log');lg.textContent='';const lines=S.G.log.slice(-2);if(note&&Date.now()-noteT<3000)lines.push(note);
   for(const s of lines){const d=document.createElement('div');d.textContent=s;lg.appendChild(d)}
-  dlgUI();abarUI();createTick();if(S.role==='pj'&&!CR&&!S.autoCr&&!sh(S.slot).ok){S.autoCr=1;openCreate('pj',S.slot)}if($('mj').classList.contains('on'))mjUI();if($('sheet').classList.contains('on'))sheetUI();
+  dlgUI();abarUI();iniUI();createTick();if(S.role==='pj'&&!CR&&!S.autoCr&&!sh(S.slot).ok){S.autoCr=1;openCreate('pj',S.slot)}if($('mj').classList.contains('on'))mjUI();if($('sheet').classList.contains('on'))sheetUI();
 }
 function dlgUI(){
   const box=$('dlg'),d=S.G.dlg,a=S.G.ask;
@@ -1156,6 +1184,16 @@ $('create').addEventListener('input',e=>{if(CR&&e.target.dataset.c==='nm')CR.d.n
 function createTick(){if(!CR||CR.mode!=='pj')return;const s=S.G.ch[CR.n-1];if(CR.wait==='base'&&s&&s.ok){CR.wait=null;CR.step=2;CR.msg=''}
   if(note&&Date.now()-noteT<3000&&CR.msg==='Envoi…')CR.msg=note;createUI()}
 
+function iniUI(){const box=$('ini'),c=S.G.cb;
+  const n=ctrl(),me=n&&pjOf(n),show=c&&(isMJ()||(me&&inCbt(me))||(S.view.f===c.f&&S.view.rx===c.rx&&S.view.ry===c.ry));
+  if(!show){box.classList.remove('on');box.dataset.h='';return}
+  const N=c.ord.length,seq=[];for(let k=0;k<N;k++)seq.push(c.ord[(c.i+k)%N]);
+  const ring=e=>e[0]==='p'?COLORS[e[1]-1]:eSide(e)==='pj'?'#7bd07b':eSide(e)==='foe'?'#d0574a':'#c8c2b4';
+  const tok=e=>{const s=eSheet(e),o=eObj(e),id=s?s.img:o&&MONSTERS[o.t]&&MONSTERS[o.t].img;return id?`background-image:url('assets/tok/${id}.webp')`:`background:${e[0]==='m'?MONSTERS[o.t].col:'#555'}`};
+  let h=`<div class="bar"><span class="rd">Tour <b>${c.rd}</b></span>`;
+  seq.forEach((e,k)=>{if(!eObj(e))return;const out=!eAlive(e)||!eIn(e,c.f,c.rx,c.ry),o=eObj(e);
+    h+=(k?'<span class="sep">›</span>':'')+`<div class="it${k===0?' cur':''}${out?' out':''}"><div class="tk" style="${tok(e)};border-color:${ring(e)}">${eSheet(e)&&eSheet(e).img||(e[0]==='m'&&MONSTERS[o.t].img)?'':esc(eName(e)[0])}</div><div class="nm">${esc(eName(e))}${o.calm>0?' (calme)':''}</div></div>`});
+  h+='</div>';box.classList.add('on');if(box.dataset.h!==h){box.innerHTML=h;box.dataset.h=h}}
 function abarUI(){
   const box=$('abar'),n=ctrl(),p=n&&pjOf(n);if(!p||!p.on){box.innerHTML='';box.classList.remove('on');return}
   box.classList.add('on');const s=sh(n),d=derive(s),c=S.G.cb,fight=inCbt(p);
@@ -1189,6 +1227,7 @@ function mjUI(){
       (p.on?`<button data-p="${p.n}" data-a="sel" aria-pressed="${S.sel===p.n}">Choisir</button><button data-p="${p.n}" data-a="tg" aria-pressed="${!!p.tg}">Cibler</button><button data-p="${p.n}" data-a="ctl" aria-pressed="${!!p.ctl}">Contrôle</button><button data-p="${p.n}" data-a="off">Retirer</button>${S.G.ch[p.n-1]&&S.G.ch[p.n-1].ko?`<button data-p="${p.n}" data-a="rev">Relever</button>`:''}`
       :`<button data-p="${p.n}" data-a="on">Ajouter</button>`)+`</div>`}).join('');
   if($('pjList').dataset.h!==rows){$('pjList').innerHTML=rows;$('pjList').dataset.h=rows}
+  $('resInfo').innerHTML=`Salle ${S.view.rx+1}·${S.view.ry+1} : <b>${isRes(S.view.f,S.view.rx,S.view.ry)?'résolue':'irrésolue'}</b>`;
   const sel=$('lkSel');if(sel.dataset.seed!==S.G.seed){sel.dataset.seed=S.G.seed;
     sel.innerHTML='<option value="-1">— choisir un obstacle —</option>'+S.D.links.map(L=>`<option value="${L.id}">${L.kind==='stair'?'Escalier':'Porte'} → ${gname(L.to)} · ${TYPE_LABEL[L.type]}${L.ens?' · '+L.ensName:''}</option>`).join('');S.link=-1}
   sel.value=S.link;
@@ -1213,6 +1252,7 @@ const monDefault=()=>{$('monL').value=defaultMonLevel($('monT').value,S.view.f)}
 $('monPlace').onclick=()=>{if(S.place){S.place=null}else{S.place={t:$('monT').value,lv:Math.max(1,Math.min(20,+$('monL').value||1))}}
   $('monPlace').setAttribute('aria-pressed',!!S.place);$('monInfo').textContent=S.place?'Touchez des cases libres de la salle affichée pour poser. Rappuyez sur « Poser » pour arrêter.':'';};
 $('npcNew').onclick=()=>openCreate('npc',0);
+$('resTog').onclick=()=>{const {f,rx,ry}=S.view;setRes(f,rx,ry,!isRes(f,rx,ry));addLog(`Le MJ marque la salle ${rx+1}·${ry+1} comme ${isRes(f,rx,ry)?'résolue':'irrésolue'}.`);changed()};
 $('lkSel').onchange=e=>{S.link=+e.target.value;render()};
 $('lkGo').onclick=()=>{if(S.link<0)return;const L=S.D.links[S.link];const r0=L.kind==='door'?{x:L.rx,y:L.ry}:L.rooms[0];S.follow=null;S.view={f:L.f,rx:r0.x,ry:r0.y};S.mapF=null;render()};
 $('shows').addEventListener('change',e=>{const k=e.target.dataset.s;if(k){S.show[k]=e.target.checked?1:0;render()}});
@@ -1364,7 +1404,7 @@ $('lbJoin').onclick=async()=>{
 $('lbLocal').onclick=async()=>{const seed=cleanSeed($('lbSeed').value);if(!SEED_RE.test(seed))return lobbyMsg('La graine doit être un mot de 3 à 9 lettres suivi de 1 à 3 chiffres (ex. ombre42).');
   if(NR){try{await NR.leave()}catch(e){}NR=null}S.dj='';S.code='';lobbyMsg('Génération du donjon\u2026');setTimeout(()=>{startGame(seed,'local');lobbyMsg('');showLobby(false)},30)};
 $('lbResume').onclick=async()=>{const sv=loadSaved();if(!sv||!sv.G)return;
-  S.G=sv.G;S.D=genDungeon(sv.G.seed);VIS=sv.G.vis.map(dec);S.role=sv.role==='mj'?'mj':'local';S.code=sv.code||'';S.dj=sv.G.dj||'';
+  S.G=sv.G;S.D=genDungeon(sv.G.seed);VIS=sv.G.vis.map(dec);RES=S.D.floors.map((_,i)=>dec((sv.G.res||[])[i]||''));S.role=sv.role==='mj'?'mj':'local';S.code=sv.code||'';S.dj=sv.G.dj||'';
   S.G.pj.forEach(p=>p.peer=null);S.sel=(S.G.pj.find(p=>p.on)||{n:1}).n;S.follow=S.sel;showLobby(false);changed();
   if(S.role==='mj'&&await goOnline()){NR.onPeers(onPeersMJ);publish()}};
 $('lbClose').onclick=()=>showLobby(false);
