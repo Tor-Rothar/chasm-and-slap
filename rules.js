@@ -7,7 +7,7 @@ const RACES={
   humain:{nom:'Humain',pc:12,pk:0,pcl:2,pkl:1,pvb:10},
   elfe:{nom:'Elfe',pc:10,pk:1,pcl:2,pkl:1,pvb:10},
   gnome:{nom:'Gnome',pc:8,pk:2,pcl:2,pkl:1,pvb:10},
-  nain:{nom:'Nain',pc:12,pk:0,pcl:2,pkl:1,pvb:10,noCarLv2:true}};
+  nain:{nom:'Nain',pc:12,pk:0,pcl:2,pkl:1,pvb:10,noSkLv2:true}};
 // natures de créatures — d : dé de l'arme naturelle ; rgDex : attaque à distance de la spécialité DEX ; pmB : bonus de PM ; fl : étages d'apparition
 const NATURES={
   rat:{nom:'Rat',pc:6,pcl:1,pkl:0,pvb:2,d:4,pmB:1,fl:[1,6],col:'#8a7d6b',sp:{for:['Rat enragé','rat_for'],dex:['Rat éclaireur','rat_dex'],con:['Rat cuirassé','rat_con']}},
