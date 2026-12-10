@@ -1,0 +1,9 @@
+{
+  "name": "gouffre-et-baffe-serveur",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Serveur de jeu de Gouffre et Baffe (WebSocket, aucune dépendance)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" }
+}
