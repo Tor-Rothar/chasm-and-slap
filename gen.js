@@ -259,8 +259,9 @@ function solve(D){
 
 // chemin le moins coûteux, 8 directions : côté = 1 point, diagonale = 1,5 point. blocked : cases occupées.
 const MOVES=[[1,0,2],[-1,0,2],[0,1,2],[0,-1,2],[1,1,3],[1,-1,3],[-1,1,3],[-1,-1,3]];
+// les portes et l'escalier ne se traversent pas : on n'y entre que comme destination (pour quitter la salle ou l'étage)
 function findPath(t,sx,sy,tx,ty,blocked){
-  const B=blocked||new Set(),free=(x,y)=>x>=0&&y>=0&&x<RW&&y<RH&&walk(t[y*RW+x]);
+  const B=blocked||new Set(),free=(x,y)=>x>=0&&y>=0&&x<RW&&y<RH&&(x===tx&&y===ty?walk(t[y*RW+x]):t[y*RW+x]===T.FLOOR);
   if(!free(tx,ty)||B.has(ty*RW+tx))return null;
   const s=sy*RW+sx,g=ty*RW+tx;if(s===g)return {path:[],cost:0};
   const dist=new Int32Array(RW*RH).fill(1e9),prev=new Int32Array(RW*RH).fill(-1),bk=[[s]];dist[s]=0;
