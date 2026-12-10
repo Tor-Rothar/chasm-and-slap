@@ -243,14 +243,21 @@ footer.on{display:block}
 <div id="lobby" class="on">
  <div class="card">
   <h2>Gouffre et Baffe</h2>
-  <p class="sub">Un donjon de 4 étages où l'on descend toujours plus profond. Un MJ héberge, de 1 à 8 joueurs rejoignent.</p>
+  <p class="sub">Un donjon de 20 étages où l'on descend toujours plus profond. On crée une partie, de 1 à 8 joueurs rejoignent.</p>
+  <section>
+   <h3>Connexion</h3>
+   <div class="f">
+    <label>Hébergement<select id="lbVia"><option value="srv">Serveur (recommandé en 4G/5G)</option><option value="nav">Navigateur du créateur</option></select></label>
+    <label id="lbSrvL">Adresse du serveur<input id="lbSrv" autocomplete="off" placeholder="https://mon-serveur.onrender.com"></label>
+   </div>
+  </section>
   <div id="lbSess"></div>
   <section>
-   <h3>Héberger un donjon (MJ)</h3>
+   <h3>Créer une partie</h3>
    <div class="f">
     <label>Graine (mot + chiffres)<input id="lbSeed" autocomplete="off" maxlength="12"></label>
     <label>Code d'accès (lettres, chiffres)<input id="lbCode" autocomplete="off" maxlength="16"></label>
-    <button class="pri" id="lbHost">Créer et héberger</button>
+    <span style="display:flex;gap:8px;align-items:center"><button class="pri" id="lbHost">Créer et héberger</button><label style="display:flex;gap:6px;align-items:center;font-size:14px;color:var(--ink)" title="Le DJ automatique place les créatures, le butin et gère les marchands"><input type="checkbox" id="lbAuto" checked> MJ auto</label></span>
    </div>
   </section>
   <section>
@@ -282,6 +289,7 @@ footer.on{display:block}
 <script src="gen.js"></script>
 <script>
 {
+// ==== DÉBUT DU MOTEUR ====
 const {RW,RH,FW,FH,T,DIRS,OPP,DK,SX,SY,DOOR_TILES,STAIR_TILES,PILLARS6,LAYOUTS,RIDDLES,SEED_RE,cleanSeed,genDungeon,roomTiles,findPath,walk,mulberry32,seedNum,reach8}=GB;
 const TYPE_LABEL={key:'clef',pwd:'mot de passe',lever:'levier',riddle:'énigme',free:'libre',kill:'gardien à tuer'};
 const LINK_COL={key:'#d9a441',pwd:'#d0574a',riddle:'#d0574a',lever:'#a07be0',free:'#7bd07b',kill:'#d0574a'};
@@ -305,9 +313,9 @@ function addLog(s){S.G.log.push(String(s).slice(0,160));while(S.G.log.length>5)S
 function flash(s){note=s;noteT=Date.now();render();setTimeout(render,3200)}
 
 // ================= moteur (MJ, autorité) =================
-function startGame(seed,role){
+function startGame(seed,role,auto){
   S.D=genDungeon(seed);const st=S.D.floors[0].start;
-  S.G={v:4,seed:S.D.seed,dj:S.dj,pj:SPAWN.map((p,i)=>({n:i+1,on:i===0?1:0,f:0,rx:st.x,ry:st.y,x:p[0],y:p[1],tg:0,ctl:0,peer:null,imm:0})),inv:{k:[],p:[]},op:[],tk:[],dlg:null,log:[],vis:[],res:[],ch:[null,null,null,null,null,null,null,null],mo:[],np:[],ack:{},say:{},sid:0,vote:null,mid:0,cb:null,ask:null,rest:{s:2,l:0,d:0},rev:[],fl:0,gd:[],gid:0,pd:{},ws:{},sr:[],over:null};
+  S.G={v:4,seed:S.D.seed,dj:S.dj,pj:SPAWN.map((p,i)=>({n:i+1,on:i===0?1:0,f:0,rx:st.x,ry:st.y,x:p[0],y:p[1],tg:0,ctl:0,peer:null,imm:0})),inv:{k:[],p:[]},op:[],tk:[],dlg:null,log:[],vis:[],res:[],ch:[null,null,null,null,null,null,null,null],mo:[],np:[],ack:{},say:{},sid:0,vote:null,mid:0,cb:null,ask:null,rest:{s:2,l:0,d:0},rev:[],fl:0,gd:[],gid:0,pd:{},ws:{},sr:[],over:null,auto:auto===false?0:1};
   VIS=S.D.floors.map(()=>new Set());RES=S.D.floors.map(()=>new Set());PATH={};markVis(pjOf(1));
   S.role=role;S.sel=1;S.follow=1;
   addLog('Le groupe descend l’escalier de pierre. Le Gouffre s’ouvre sous vos pieds.');
@@ -369,7 +377,7 @@ function tick(){
 setInterval(tick,75);
 function pickup(n){
   const p=pjOf(n),room=roomOf(p.f,p.rx,p.ry);roomTiles(S.D,p.f,room);
-  if(!safeRoom(p.f,p.rx,p.ry))return;
+  if(!keyOnFloor(p.f,p.rx,p.ry))return;
   for(const id of room.items){const q=room.itemPos[id];if(!q||q[0]!==p.x||q[1]!==p.y)continue;const it=S.D.items[id];
     if(it.type==='key'&&!S.G.tk.includes(id)){S.G.tk.push(id);S.G.inv.k.push(it.name);addLog(`${pname(n)} ramasse la clef ${it.name}.`)}}
 }
@@ -474,6 +482,7 @@ function handleReq(n,rq){
   else if(rq.a==='say')say(n,String(rq.t||''));
   else if(rq.a==='vote'){castVote(n,!!rq.ok);changed()}
   else if(rq.a==='propose'){proposeDelete(rq.n|0,n);changed()}
+  else if(rq.a==='newrun'&&S.G.over&&S.G.auto!==0){const sd=cleanSeed(String(rq.seed||''));if(SEED_RE.test(sd))newRun(sd)}
   else if(rq.a==='close'&&S.G.dlg&&S.G.dlg.pj===n&&S.G.dlg.shop){S.G.dlg=null;changed()}
   else if(['say','fight','leave'].includes(rq.a)&&S.G.dlg&&S.G.dlg.pj===n)dlgAct(rq.a,String(rq.w||'').slice(0,60));
 }
@@ -490,6 +499,9 @@ function wanderRoom(f){const k=S.D.seed+'/'+f;if(WM[k]!==undefined)return WM[k];
   const o=c.length?c[Math.floor(r()*c.length)]:null;return WM[k]=o?{rx:o.x,ry:o.y}:null}
 const isShopRoom=(f,rx,ry)=>{const s=S.D.floors[f].start;if(f===0&&s.x===rx&&s.y===ry)return 'base';const w=wanderRoom(f);return w&&w.rx===rx&&w.ry===ry?'wander':null};
 // salles sans combat : salle d'arrivée de chaque étage et salle du marchand errant
+const isAuto=()=>!S.G||S.G.auto!==0;
+// une clef est posée au sol sauf si le DJ automatique la confie à une créature
+const keyOnFloor=(f,rx,ry)=>!isAuto()||safeRoom(f,rx,ry);
 const safeRoom=(f,rx,ry)=>{const s=S.D.floors[f].start;return (s.x===rx&&s.y===ry)||isShopRoom(f,rx,ry)==='wander'};
 const cheb=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
 const monById=id=>S.G.mo.find(m=>m.id===id);
@@ -823,7 +835,7 @@ function setRes(f,rx,ry,on){const i=ry*FW+rx;if(on){if(RES[f].has(i))return;RES[
   else RES[f].delete(i)}
 function checkResolved(){if(!RES.length)return;for(const p of S.G.pj){if(!p.on||isRes(p.f,p.rx,p.ry))continue;
   if(S.G.cb&&inCbt(p))continue;if(foeAlive(p.f,p.rx,p.ry)||!objDone(p.f,p.rx,p.ry))continue;
-  const pd=S.G.pd[rkey(p.f,p.rx,p.ry)];if(safeRoom(p.f,p.rx,p.ry)||(pd&&pd.c))setRes(p.f,p.rx,p.ry,true)}}
+  const pd=S.G.pd[rkey(p.f,p.rx,p.ry)];if(!isAuto()||safeRoom(p.f,p.rx,p.ry)||(pd&&pd.c))setRes(p.f,p.rx,p.ry,true)}}
 // ---- créatures et PNJ posés par le MJ ----
 function placeMon(t,lv,f,rx,ry,x,y){if(!MONSTERS[t])return;const ms=monStats(t,lv);setRes(f,rx,ry,false);pendOf(f,rx,ry).c=1;
   S.G.mo.push({id:++S.G.mid,t,lv,f,rx,ry,x,y,pv:ms.pv,mx:ms.pv,calm:0});addLog(`Le MJ place : ${MONSTERS[t].nom} niveau ${lv}.`);
@@ -864,7 +876,7 @@ function leaveRoom(f,rx,ry){if(pjsIn(f,rx,ry).length)return;
   for(const n in P.i){const s=sh(+n);for(const id of P.i[n]){const j=s.bag.indexOf(id);if(j>=0){s.bag.splice(j,1);lost=true}}}
   if(lost)addLog('La salle reste irrésolue : l’XP et le butin en attente sont perdus.')}
 // apparition des créatures à l'entrée du groupe dans une salle irrésolue
-function spawnRoom(f,rx,ry,from){if(isRes(f,rx,ry)||safeRoom(f,rx,ry))return;
+function spawnRoom(f,rx,ry,from){if(!isAuto()||isRes(f,rx,ry)||safeRoom(f,rx,ry))return;
   if(S.G.mo.some(m=>m.pv>0&&m.f===f&&m.rx===rx&&m.ry===ry)||S.G.np.some(q=>q.att==='ennemi'&&!q.s.ko&&q.f===f&&q.rx===rx&&q.ry===ry))return;
   const objs=roomObjectives(f,rx,ry),keys=objs.filter(o=>o.k==='key'&&!o.done).map(o=>o.id);
   if(!objs.some(o=>!o.done)&&Math.random()<0.6)return;
@@ -912,10 +924,93 @@ function dropItem(n,bi){const p=pjOf(n),s=sh(n),id=s.bag[bi];if(!id)return;if(in
 // image d'un gardien : un portrait de PJ tiré de la graine
 const guardImg=L=>PORTRAITS[(L.id*13+seedNum(S.D.seed))%PORTRAITS.length].id;
 // nouvelle partie (fin de partie) : nouvelle graine, fiches remises à zéro, joueurs conservés
-function newRun(seed){const keep=S.G.pj.map(p=>p.peer);startGame(seed,S.role);
+function newRun(seed){const keep=S.G.pj.map(p=>p.peer),auto=S.G.auto;startGame(seed,S.role,auto!==0);
   keep.forEach((peer,i)=>{if(!peer)return;const p=S.G.pj[i];p.peer=peer;if(i)placeNear(p.n,pjOf(1))});changed()}
 
+
+// ================= moteur réseau et sauvegarde (partagés avec le serveur) =================
+let pubT=0,pubWait=false;
+function publish(){
+  if(!NR||S.role!=='mj'||pubWait)return;pubWait=true;
+  setTimeout(()=>{pubWait=false;pubT=Date.now();const st=JSON.parse(JSON.stringify(S.G));const core=()=>{const {ch,mo,cb,ask,rest,np,pd,ws,...c}=st;return JSON.stringify(c).length};
+    while(core()>3700&&st.log.length){st.log.shift()}
+    NR.presence({role:'mj',st}).catch(()=>{})},Math.max(0,120-(Date.now()-pubT)));
+}
+let LASTPEERS=[];const GONE={};
+function sweepGone(){if(S.role!=='mj'||!S.G)return false;let d=false;const here=new Set(LASTPEERS.map(p=>p.peer));
+  for(const pj of S.G.pj){if(!pj.peer||here.has(pj.peer)){delete GONE[pj.n];continue}GONE[pj.n]=GONE[pj.n]||Date.now();
+    if(Date.now()-GONE[pj.n]>10000){addLog(`${pname(pj.n)} quitte la partie (joueur déconnecté). Sa fiche est conservée.`);pj.peer=null;pj.off=Date.now()-10000;delete GONE[pj.n];d=true;
+      const cur=isCur(pj.n);pj.on=0;delete PATH[pj.n];if(S.G.dlg&&S.G.dlg.pj===pj.n)S.G.dlg=null;if(S.G.ask&&(S.G.ask.a===pj.n||S.G.ask.b===pj.n))S.G.ask=null;
+      if(S.G.vote){S.G.vote.yes=S.G.vote.yes.filter(x=>x!==pj.n);S.G.vote.no=S.G.vote.no.filter(x=>x!==pj.n)}
+      if(cur)advance()}}return d}
+setInterval(()=>{if(sweepGone())changed()},2000);
+function onPeersMJ(ch){
+  LASTPEERS=ch.peers;let dirty=sweepGone();
+  for(const p of ch.peers){
+    if(p.sameTab)continue;const pr=p.presence||{};if(pr.role!=='pj')continue;
+    const s=+pr.slot;if(!(s>=1&&s<=8))continue;const pj=pjOf(s);
+    if(pj.peer!==p.peer){if(pj.peer)continue;pj.peer=p.peer;delete pj.off;
+      if(!pj.on)placeNear(s,S.G.pj.find(q=>q.on&&q.n!==s)||pjOf(1));
+      addLog(`Un joueur prend PJ ${s}.`);dirty=true}
+    const rq=pr.req;if(rq&&typeof rq==='object'&&+rq.n>(SEEN[p.peer]||0)){SEEN[p.peer]=+rq.n;INREQ=true;REQERR=null;try{handleReq(s,rq)}finally{INREQ=false}S.G.ack[s]=[+rq.n,REQERR||''];dirty=true}
+  }
+  S.netPeers=ch.peers.filter(p=>!p.sameTab&&(p.presence||{}).role==='pj').length;
+  if(dirty)changed();else render();
+}
+// champs ajoutés en V0.9 (valeurs par défaut si le salon n'a pas encore tout transmis)
+function fixG(st,old){for(const [k,v] of [['gd',[]],['pd',{}],['ws',{}],['sr',[]]])if(st[k]==null)st[k]=old&&old[k]!=null?old[k]:v;if(st.over===undefined)st.over=null;if(!st.gid)st.gid=0}
+// ================= sauvegarde =================
+const KEY='gb_mj_v6';
+function save(){if(S.role==='pj')return;try{localStorage.setItem(KEY,JSON.stringify({G:S.G,role:S.role,code:S.code}))}catch(e){}}
+function loadSaved(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+
+function say(n,t){t=String(t).replace(/[<>]/g,'').trim().slice(0,20);if(!t||!pjOf(n).on)return;S.G.sid=(S.G.sid||0)+1;S.G.say[n]=[t,S.G.sid];addLog(`${pname(n)} : « ${t} »`);changed()}
+// ---- vote de suppression d'une fiche (PJ absent) ----
+const connected=()=>S.G.pj.filter(p=>p.peer);
+const offFor=p=>p.peer?0:(p.off?Date.now()-p.off:1e9);
+const canPropose=n=>{const p=pjOf(n),s=S.G.ch[n-1];return !!(s&&s.ok&&!p.peer&&S.G.ch.every(c=>c&&c.ok)&&offFor(p)>=120000)};
+function proposeDelete(n,by){const p=pjOf(n),s=S.G.ch[n-1];if(!s||!s.ok||p.peer)return fail('Seule la fiche d’un personnage sans joueur connecté peut être supprimée.');
+  if(!connected().length){S.G.ch[n-1]=null;p.on=0;addLog(`Fiche de ${s.nm} supprimée (aucun joueur connecté pour voter).`);return changed()}
+  if(!canPropose(n))return fail('Vote possible seulement si les 8 places sont prises et que le joueur est absent depuis plus de 2 minutes.');
+  if(S.G.vote)return fail('Un vote est déjà en cours.');
+  S.G.vote={n,yes:[],no:[]};addLog(`${by?pname(by):'Le DJ'} propose de supprimer la fiche de ${s.nm} (il faut 50 % des joueurs connectés).`);if(by)castVote(by,true);changed()}
+function castVote(slot,ok){const v=S.G.vote;if(!v||!pjOf(slot).peer)return;v.yes=v.yes.filter(x=>x!==slot);v.no=v.no.filter(x=>x!==slot);(ok?v.yes:v.no).push(slot);
+  const nb=connected().length;
+  if(v.yes.length*2>=nb){const s=S.G.ch[v.n-1];S.G.ch[v.n-1]=null;pjOf(v.n).on=0;addLog(`Vote accepté (${v.yes.length}/${nb}) : la fiche de ${s?s.nm:'PJ '+v.n} est supprimée.`);S.G.vote=null}
+  else if(v.no.length*2>nb){addLog(`Vote rejeté : la fiche de ${pname(v.n)} est conservée.`);S.G.vote=null}
+  else addLog(`Vote : ${v.yes.length} pour, ${v.no.length} contre (sur ${nb} joueurs connectés).`)}
+
+// ==== FIN DU MOTEUR ====
+
 // ================= réseau (présence d'un salon nommé) =================
+// ---- transport serveur (Render) : WebSocket ; l'état arrive en morceaux (seules les parties modifiées) ----
+const DEFAULT_SRV=''; // adresse du serveur Render, par ex. https://gouffre-et-baffe.onrender.com
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+function srvBase(){let u=($('lbSrv').value||'').trim().replace(/\/+$/,'');if(!u)return '';if(!/^[a-z]+:\/\//i.test(u))u='https://'+u;return u}
+async function serverRoom(hello){
+  const base=srvBase();if(!base)return {err:'Indique l’adresse du serveur (champ « Adresse du serveur »).'};lsSet('gb_srv',$('lbSrv').value.trim());
+  const wsURL=base.replace(/^http/i,'ws')+'/ws';
+  // un serveur gratuit endormi met jusqu'à une minute à se réveiller
+  let awake=false;for(let i=0;i<25&&!awake;i++){try{const r=await fetch(base+'/ping',{cache:'no-store'});awake=r.ok}catch(e){}
+    if(!awake){lobbyMsg(`Réveil du serveur… (jusqu’à une minute la première fois) ${'·'.repeat(i%4+1)}`);await sleep(3000)}}
+  if(!awake)return {err:'Le serveur ne répond pas. Vérifie son adresse.'};
+  const hs=[];let st=null,myId=null,mine={},ws=null,left=false,first=true,dj=null;
+  const fire=()=>{const peers=[];if(st)peers.push({peer:'dj',presence:{role:'mj',st}});peers.push({peer:myId,presence:mine,sameTab:true,isMe:true});
+    for(const h of hs){try{h({peers,joined:[],left:[],updated:[]})}catch(e){console.error(e)}}};
+  const room={label:'en ligne (serveur)',dj:null,onPeers:h=>{hs.push(h);setTimeout(fire,0);return()=>{}},
+    presence:async p=>{mine={...mine,...p};if(ws&&ws.readyState===1)ws.send(JSON.stringify({t:'pr',p:mine}))},
+    leave:async()=>{left=true;if(ws)ws.close()}};
+  return new Promise(res=>{
+    const open=msg=>{ws=new WebSocket(wsURL);
+      ws.onopen=()=>ws.send(JSON.stringify(msg));
+      ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+        if(m.t==='hello'){myId=m.id;dj=room.dj=m.dj;S.net=room.label;if(Object.keys(mine).length)ws.send(JSON.stringify({t:'pr',p:mine}));if(first){first=false;res({room})}}
+        else if(m.t==='err'){if(first){first=false;res({err:m.m})}else flash(m.m)}
+        else if(m.t==='st'){st=Object.assign(st||{},m.d);fire()}};
+      ws.onclose=()=>{if(first){first=false;res({err:'Connexion au serveur impossible.'});return}
+        if(left)return;S.net='reconnexion…';render();setTimeout(()=>open({t:'join',dj,code:S.code,id:myId}),2500)}};
+    open(hello)})}
+
 // Deux transports, même interface {label, presence(obj), onPeers(fn), leave()} :
 //  - dans claude.ai : capacité « room » (salon nommé, présence partagée)
 //  - ailleurs (GitHub Pages, fichier exporté) : pair à pair WebRTC via PeerJS, le MJ sert d'hôte
@@ -959,34 +1054,6 @@ async function peerRoom(){
   c.on('close',()=>{others.delete('mj');fire()});
   return {...base,presence:async p=>{mine={...mine,...p};if(await ready){try{c.send(mine)}catch(e){}}},leave:async()=>o.pr.destroy()};
 }
-let pubT=0,pubWait=false;
-function publish(){
-  if(!NR||S.role!=='mj'||pubWait)return;pubWait=true;
-  setTimeout(()=>{pubWait=false;pubT=Date.now();const st=JSON.parse(JSON.stringify(S.G));const core=()=>{const {ch,mo,cb,ask,rest,np,pd,ws,...c}=st;return JSON.stringify(c).length};
-    while(core()>3700&&st.log.length){st.log.shift()}
-    NR.presence({role:'mj',st}).catch(()=>{})},Math.max(0,120-(Date.now()-pubT)));
-}
-let LASTPEERS=[];const GONE={};
-function sweepGone(){if(S.role!=='mj'||!S.G)return false;let d=false;const here=new Set(LASTPEERS.map(p=>p.peer));
-  for(const pj of S.G.pj){if(!pj.peer||here.has(pj.peer)){delete GONE[pj.n];continue}GONE[pj.n]=GONE[pj.n]||Date.now();
-    if(Date.now()-GONE[pj.n]>10000){addLog(`${pname(pj.n)} quitte la partie (joueur déconnecté). Sa fiche est conservée.`);pj.peer=null;pj.off=Date.now()-10000;delete GONE[pj.n];d=true;
-      const cur=isCur(pj.n);pj.on=0;delete PATH[pj.n];if(S.G.dlg&&S.G.dlg.pj===pj.n)S.G.dlg=null;if(S.G.ask&&(S.G.ask.a===pj.n||S.G.ask.b===pj.n))S.G.ask=null;
-      if(S.G.vote){S.G.vote.yes=S.G.vote.yes.filter(x=>x!==pj.n);S.G.vote.no=S.G.vote.no.filter(x=>x!==pj.n)}
-      if(cur)advance()}}return d}
-setInterval(()=>{if(sweepGone())changed()},2000);
-function onPeersMJ(ch){
-  LASTPEERS=ch.peers;let dirty=sweepGone();
-  for(const p of ch.peers){
-    if(p.sameTab)continue;const pr=p.presence||{};if(pr.role!=='pj')continue;
-    const s=+pr.slot;if(!(s>=1&&s<=8))continue;const pj=pjOf(s);
-    if(pj.peer!==p.peer){if(pj.peer)continue;pj.peer=p.peer;delete pj.off;
-      if(!pj.on)placeNear(s,S.G.pj.find(q=>q.on&&q.n!==s)||pjOf(1));
-      addLog(`Un joueur prend PJ ${s}.`);dirty=true}
-    const rq=pr.req;if(rq&&typeof rq==='object'&&+rq.n>(SEEN[p.peer]||0)){SEEN[p.peer]=+rq.n;INREQ=true;REQERR=null;try{handleReq(s,rq)}finally{INREQ=false}S.G.ack[s]=[+rq.n,REQERR||''];dirty=true}
-  }
-  S.netPeers=ch.peers.filter(p=>!p.sameTab&&(p.presence||{}).role==='pj').length;
-  if(dirty)changed();else render();
-}
 let reqN=0;
 let PEND=null;
 function req(a,extra){if(!NR){flash('Défaut de connexion : pas de salon en ligne.');return}reqN++;PEND={n:reqN,at:Date.now()};NR.presence({role:'pj',slot:S.slot,req:{n:reqN,a,...extra}}).catch(()=>{})}
@@ -1008,13 +1075,6 @@ function onPeersPJ(ch){
   else{S.clash=0;if(!S.joined){S.joined=1;S.joinAt=Date.now();showLobby(false);setTimeout(render,2700)}}
   render();
 }
-
-// champs ajoutés en V0.9 (valeurs par défaut si le salon n'a pas encore tout transmis)
-function fixG(st,old){for(const [k,v] of [['gd',[]],['pd',{}],['ws',{}],['sr',[]]])if(st[k]==null)st[k]=old&&old[k]!=null?old[k]:v;if(st.over===undefined)st.over=null;if(!st.gid)st.gid=0}
-// ================= sauvegarde =================
-const KEY='gb_mj_v6';
-function save(){if(S.role==='pj')return;try{localStorage.setItem(KEY,JSON.stringify({G:S.G,role:S.role,code:S.code}))}catch(e){}}
-function loadSaved(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 
 // ================= caméra et dessin =================
 const cv=$('board'),ctx=cv.getContext('2d'),mini=$('mini'),mctx=mini.getContext('2d');
@@ -1076,7 +1136,7 @@ function draw(){
     if(L&&(L.type==='key'||L.type==='lever')&&!opened(L)){ctx.strokeStyle='#b9b0a0';ctx.lineWidth=3;ctx.beginPath();for(let i=1;i<5;i++){ctx.moveTo(p+i*s/5,q+3);ctx.lineTo(p+i*s/5,q+s-3)}ctx.stroke();if(L.type==='key')padlock(p+s/2,q+s+TS*.35)}}
   // objets
   for(const id of room.items){const it=S.D.items[id],q=room.itemPos[id];if(!q)continue;const cx=q[0]*TS+TS/2,cy=q[1]*TS+TS/2;
-    if(it.type==='key'){if(S.G.tk.includes(id)||!safeRoom(f,rx,ry))continue;ctx.strokeStyle='#e8c35f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx-TS*.14,cy,TS*.13,0,7);ctx.moveTo(cx,cy);ctx.lineTo(cx+TS*.3,cy);ctx.moveTo(cx+TS*.22,cy);ctx.lineTo(cx+TS*.22,cy+TS*.12);ctx.stroke();text(it.name,cx,cy-TS*.36,TS*.28,'#e8c35f')}
+    if(it.type==='key'){if(S.G.tk.includes(id)||!keyOnFloor(f,rx,ry))continue;ctx.strokeStyle='#e8c35f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx-TS*.14,cy,TS*.13,0,7);ctx.moveTo(cx,cy);ctx.lineTo(cx+TS*.3,cy);ctx.moveTo(cx+TS*.22,cy);ctx.lineTo(cx+TS*.22,cy+TS*.12);ctx.stroke();text(it.name,cx,cy-TS*.36,TS*.28,'#e8c35f')}
     else{ctx.fillStyle='rgba(0,0,0,.4)';ctx.fillRect(cx-TS*.24,cy-TS*.3,TS*.52,TS*.68);ctx.fillStyle='#8d8797';ctx.fillRect(cx-TS*.28,cy-TS*.34,TS*.5,TS*.66);ctx.fillStyle='#6d6776';for(let i=0;i<3;i++)ctx.fillRect(cx-TS*.18,cy-TS*.2+i*TS*.16,TS*.3,TS*.05);
       if(isMJ()&&S.show.pwd)text(it.pwd||'indice : '+it.text,cx,cy-TS*.55,TS*.26,'#cfc8d8')}}
   if(room.lever&&isMJ()&&S.show.stele&&!opened(S.D.links[room.lever.link])){const [lx,ly]=PILLARS6[room.lever.p];circle(lx*TS+TS/2,ly*TS+TS/2,TS*.46,null,'#a07be0',2.5);text('levier',lx*TS+TS/2,ly*TS-TS*.2,TS*.26,'#c9b3f2')}
@@ -1118,6 +1178,12 @@ function draw(){
     if(ps&&ps.ok){text(ps.nm,cx,cy-TS*.62,TS*.24,'#fff');const d=derive(ps);ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(cx-TS*.36,cy+TS*.42,TS*.72,TS*.08);ctx.fillStyle='#7bd07b';ctx.fillRect(cx-TS*.36,cy+TS*.42,TS*.72*Math.max(0,ps.pv/d.pvMax),TS*.08)}
     if(p.tg)text('★',cx+TS*.34,cy-TS*.34,TS*.32,'#ff5a4a');
     if(p.ctl)text('MJ',cx-TS*.36,cy-TS*.36,TS*.22,'#fff')}
+  {const n=ctrl(),cp=n&&pjOf(n),cc=S.G.cb;
+   if(cp&&cc&&ON(cp,f,rx,ry)&&inCbt(cp)&&isCur(n)&&!PATH[n]&&canEdit(n)){
+     const cm=GB.costMap(t,cp.x,cp.y,bodies(f,rx,ry,n),cc.pm);ctx.fillStyle='rgba(90,200,110,.16)';
+     for(let i=0;i<cm.length;i++)if(cm[i]>0&&cm[i]<=cc.pm){const x=i%RW,y=(i/RW)|0;ctx.fillRect(x*TS+1,y*TS+1,TS-2,TS-2)}
+     if(cc.act)for(const e of entsIn(f,rx,ry)){if(e[0]==='p')continue;const tt=e[0]==='m'?{k:'mon',id:e[1]}:{k:'npc',id:e[1]};
+       if(options(n,tt).some(o=>o.v==='attack'||o.v.startsWith('sk:'))){const o=eObj(e);ctx.fillStyle='rgba(220,60,50,.30)';ctx.fillRect(o.x*TS+1,o.y*TS+1,TS-2,TS-2);ctx.strokeStyle='rgba(230,80,70,.9)';ctx.lineWidth=2;ctx.strokeRect(o.x*TS+2,o.y*TS+2,TS-4,TS-4)}}}}
   if(hover&&!drag){ctx.strokeStyle='rgba(217,164,65,.8)';ctx.lineWidth=2;ctx.strokeRect(hover[0]*TS+1,hover[1]*TS+1,TS-2,TS-2);
     const n=S.role==='pj'?S.slot:S.sel,cp=n&&pjOf(n);
     if(cp&&ON(cp,f,rx,ry)&&!PATH[n]){const r=pathFor(n,hover[0],hover[1]);
@@ -1205,7 +1271,7 @@ function act(a,w){if(isMJ())dlgAct(a,w);else req(a,{w:w||''})}
 
 function overUI(){const box=$('over'),o=S.G.over;if(!o){box.classList.remove('on');box.dataset.h='';return}
   const rows=S.G.pj.map(p=>{const s=S.G.ch[p.n-1];return s&&s.ok?`<tr><td style="text-align:left">${esc(s.nm)}</td><td>niv. ${s.lv}</td><td>${s.tx||0} XP</td><td>${s.tp||0} po</td></tr>`:''}).join('');
-  const host=isMJ();
+  const host=isMJ()||(S.role==='pj'&&NR&&NR.label==='en ligne (serveur)');
   const h=`<h2>Fin de partie</h2><p>Tout le groupe est à terre. Étage atteint : <b style="color:var(--ink)">${o.fl}</b> sur 20.</p>
    <table><tr><th style="text-align:left">Personnage</th><th>Niveau</th><th>XP reçue</th><th>Po trouvées</th></tr>${rows}</table>
    <div class="opts"><button data-o="quit">Quitter</button>${host?`<input id="ovSeed" value="${esc(rnd(WORDS)+Math.floor(Math.random()*999+1))}" aria-label="Graine du nouveau donjon"><button class="pri" data-o="new">Nouveau DJ</button>`:''}</div>
@@ -1213,7 +1279,7 @@ function overUI(){const box=$('over'),o=S.G.over;if(!o){box.classList.remove('on
   box.classList.add('on');if(box.dataset.h!==h){box.innerHTML=h;box.dataset.h=h}}
 $('over').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.o==='quit'){$('over').classList.remove('on');if(NR){try{await NR.leave()}catch(x){}NR=null}S.G=null;S.role=null;showLobby(true);return}
-  if(b.dataset.o==='new'){const seed=cleanSeed($('ovSeed').value);if(!SEED_RE.test(seed))return flash('Graine : un mot de 3 à 9 lettres suivi de 1 à 3 chiffres.');lobbyMsg('');newRun(seed);$('over').dataset.h=''}});
+  if(b.dataset.o==='new'){const seed=cleanSeed($('ovSeed').value);if(!SEED_RE.test(seed))return flash('Graine : un mot de 3 à 9 lettres suivi de 1 à 3 chiffres.');lobbyMsg('');if(isMJ())newRun(seed);else req('newrun',{seed});$('over').dataset.h=''}});
 
 // ---- interface : fiche, création plein écran, barre d'action, shop ----
 const ctrl=()=>S.role==='pj'?S.slot:S.sel;
@@ -1407,28 +1473,12 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&PICK){PICK=null;flash('Actio
 
 // ---- bulles de dialogue ----
 const BUB={};
-function say(n,t){t=String(t).replace(/[<>]/g,'').trim().slice(0,20);if(!t||!pjOf(n).on)return;S.G.sid=(S.G.sid||0)+1;S.G.say[n]=[t,S.G.sid];addLog(`${pname(n)} : « ${t} »`);changed()}
 function syncBubbles(){for(const k in (S.G.say||{})){const [t,id]=S.G.say[k];if(!BUB[k]||BUB[k].id!==id)BUB[k]={t,id,until:Date.now()+8000}}}
 setInterval(()=>{if(Object.values(BUB).some(b=>b.until>Date.now()-1000))render()},1000);
 function drawBubble(text,cx,cy){ctx.font=`600 ${Math.max(12,TS*.32)}px system-ui,sans-serif`;const w=ctx.measureText(text).width+16,h=Math.max(22,TS*.62),x=cx-w/2,y=cy-TS*1.3-h;
   ctx.fillStyle='rgba(250,246,236,.97)';ctx.strokeStyle='#1a1208';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x,y,w,h,8);ctx.fill();ctx.stroke();
   ctx.beginPath();ctx.moveTo(cx-6,y+h-1);ctx.lineTo(cx,cy-TS*.55);ctx.lineTo(cx+6,y+h-1);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.fillStyle='#1a1208';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,cx,y+h/2+1)}
-
-// ---- vote de suppression d'une fiche (PJ absent) ----
-const connected=()=>S.G.pj.filter(p=>p.peer);
-const offFor=p=>p.peer?0:(p.off?Date.now()-p.off:1e9);
-const canPropose=n=>{const p=pjOf(n),s=S.G.ch[n-1];return !!(s&&s.ok&&!p.peer&&S.G.ch.every(c=>c&&c.ok)&&offFor(p)>=120000)};
-function proposeDelete(n,by){const p=pjOf(n),s=S.G.ch[n-1];if(!s||!s.ok||p.peer)return fail('Seule la fiche d’un personnage sans joueur connecté peut être supprimée.');
-  if(!connected().length){S.G.ch[n-1]=null;p.on=0;addLog(`Fiche de ${s.nm} supprimée (aucun joueur connecté pour voter).`);return changed()}
-  if(!canPropose(n))return fail('Vote possible seulement si les 8 places sont prises et que le joueur est absent depuis plus de 2 minutes.');
-  if(S.G.vote)return fail('Un vote est déjà en cours.');
-  S.G.vote={n,yes:[],no:[]};addLog(`${by?pname(by):'Le DJ'} propose de supprimer la fiche de ${s.nm} (il faut 50 % des joueurs connectés).`);if(by)castVote(by,true);changed()}
-function castVote(slot,ok){const v=S.G.vote;if(!v||!pjOf(slot).peer)return;v.yes=v.yes.filter(x=>x!==slot);v.no=v.no.filter(x=>x!==slot);(ok?v.yes:v.no).push(slot);
-  const nb=connected().length;
-  if(v.yes.length*2>=nb){const s=S.G.ch[v.n-1];S.G.ch[v.n-1]=null;pjOf(v.n).on=0;addLog(`Vote accepté (${v.yes.length}/${nb}) : la fiche de ${s?s.nm:'PJ '+v.n} est supprimée.`);S.G.vote=null}
-  else if(v.no.length*2>nb){addLog(`Vote rejeté : la fiche de ${pname(v.n)} est conservée.`);S.G.vote=null}
-  else addLog(`Vote : ${v.yes.length} pour, ${v.no.length} contre (sur ${nb} joueurs connectés).`)}
 
 function shopHTML(d){const n=d.pj,s=sh(n),can=isMJ()||(S.role==='pj'&&S.slot===n);
   let h=`<h2>Marchand<span class="sp"></span><span style="font:600 13px system-ui;color:var(--gold)">${esc(pname(n))} · ${s.po} po</span></h2><div style="max-height:40vh;overflow:auto">`;
@@ -1608,6 +1658,14 @@ function lobbyMsg(s){$('lbMsg').textContent=s}
 function showLobby(on){$('lobby').classList.toggle('on',on);$('lbClose').hidden=!S.G;
   const sv=loadSaved();$('lbResume').hidden=!(sv&&sv.G&&S.role!=='mj'&&S.role!=='local');
   const box=$('lbSess');if(S.role==='mj'){box.style.display='block';box.innerHTML=`Vous hébergez <b>DJ ${esc(S.dj)}</b> avec le code <b>${esc(S.code)}</b>. Partagez la page et ces deux informations aux joueurs.`}else box.style.display='none'}
+$('lbSrv').value=lsGet('gb_srv')||DEFAULT_SRV;$('lbVia').value=lsGet('gb_via')||(window.claude?'nav':'srv');
+function viaUI(){const srv=$('lbVia').value==='srv';$('lbSrvL').style.display=srv?'':'none';$('lbAuto').disabled=srv;if(srv)$('lbAuto').checked=true;
+  $('lbAuto').parentElement.title=srv?'Sur le serveur, le DJ est automatique (MJ humain : choisir « Navigateur du créateur »).':'Le DJ automatique place les créatures, le butin et gère les marchands'}
+$('lbVia').onchange=()=>{lsSet('gb_via',$('lbVia').value);viaUI()};viaUI();
+async function joinServer(hello,slot,code){if(NR){try{await NR.leave()}catch(e){}NR=null}
+  const r=await serverRoom(hello);if(r.err){lobbyMsg(r.err);return false}
+  NR=r.room;Object.assign(S,{dj:r.room.dj,code,role:'pj',slot,G:null,D:null,joined:0,clash:0,autoCr:0});
+  NR.presence({role:'pj',slot,req:null});NR.onPeers(onPeersPJ);return true}
 $('lbSlot').innerHTML=[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}">PJ ${n}</option>`).join('');
 $('lbSeed').value=rnd(WORDS)+Math.floor(Math.random()*999+1);$('lbCode').value=rnd(WORDS)+Math.floor(Math.random()*90+10);
 async function goOnline(){S.net='connexion…';render();NR=await connectRoom();S.net=NR?NR.label:'hors ligne';render();return NR}
@@ -1615,8 +1673,9 @@ $('lbHost').onclick=async()=>{
   const seed=cleanSeed($('lbSeed').value);if(!SEED_RE.test(seed))return lobbyMsg('La graine doit être un mot de 3 à 9 lettres suivi de 1 à 3 chiffres (ex. ombre42).');
   const code=cleanCode($('lbCode').value);
   if(code.length<3)return lobbyMsg('Le code d’accès doit faire au moins 3 lettres ou chiffres.');
+  if($('lbVia').value==='srv'){lobbyMsg('Connexion au serveur…');if(await joinServer({t:'create',seed,code},1,code)){S.created=1;lobbyMsg(`Partie créée : DJ ${S.dj}, code ${code}.`)}return}
   if(NR){try{await NR.leave()}catch(e){}NR=null}
-  S.dj=String(Math.floor(Math.random()*9000+1000));S.code=code;startGame(seed,'mj');showLobby(true);
+  S.dj=String(Math.floor(Math.random()*9000+1000));S.code=code;startGame(seed,'mj',$('lbAuto').checked);showLobby(true);
   lobbyMsg('Connexion au salon…');
   if(await goOnline()){NR.onPeers(onPeersMJ);publish();showLobby(true);lobbyMsg('Salon ouvert. Les joueurs peuvent rejoindre.')}
   else lobbyMsg('Salon en ligne indisponible (pas de réseau, ou accès refusé). La partie fonctionne hors ligne.');
@@ -1624,6 +1683,7 @@ $('lbHost').onclick=async()=>{
 $('lbJoin').onclick=async()=>{
   const dj=$('lbDJ').value.replace(/\D/g,''),code=cleanCode($('lbJCode').value);
   if(!dj||code.length<3)return lobbyMsg('Indiquez le numéro de DJ et le code d’accès donnés par le MJ.');
+  if($('lbVia').value==='srv'){lobbyMsg('Connexion au serveur…');if(await joinServer({t:'join',dj,code},+$('lbSlot').value,code))lobbyMsg('En attente de la partie…');return}
   if(NR){try{await NR.leave()}catch(e){}NR=null}
   Object.assign(S,{dj,code,role:'pj',slot:+$('lbSlot').value,G:null,joined:0,clash:0});lobbyMsg('Connexion au salon…');
   if(!await goOnline())return lobbyMsg('Connexion impossible. Sur claude.ai : ouvrez la page partagée avec un compte connecté. Ailleurs : vérifiez le réseau.');
@@ -1631,7 +1691,7 @@ $('lbJoin').onclick=async()=>{
   setTimeout(()=>{if(S.role==='pj'&&!S.G)lobbyMsg('Aucun MJ trouvé pour ce DJ et ce code. Vérifiez-les, et que le MJ a bien la page ouverte.')},12000);
 };
 $('lbLocal').onclick=async()=>{const seed=cleanSeed($('lbSeed').value);if(!SEED_RE.test(seed))return lobbyMsg('La graine doit être un mot de 3 à 9 lettres suivi de 1 à 3 chiffres (ex. ombre42).');
-  if(NR){try{await NR.leave()}catch(e){}NR=null}S.dj='';S.code='';lobbyMsg('Génération du donjon\u2026');setTimeout(()=>{startGame(seed,'local');lobbyMsg('');showLobby(false)},30)};
+  if(NR){try{await NR.leave()}catch(e){}NR=null}S.dj='';S.code='';lobbyMsg('Génération du donjon\u2026');setTimeout(()=>{startGame(seed,'local',$('lbAuto').checked);lobbyMsg('');showLobby(false)},30)};
 $('lbResume').onclick=async()=>{const sv=loadSaved();if(!sv||!sv.G)return;
   S.G=sv.G;fixG(S.G);S.D=genDungeon(sv.G.seed);VIS=sv.G.vis.map(dec);RES=S.D.floors.map((_,i)=>dec((sv.G.res||[])[i]||''));S.role=sv.role==='mj'?'mj':'local';S.code=sv.code||'';S.dj=sv.G.dj||'';
   S.G.pj.forEach(p=>p.peer=null);S.sel=(S.G.pj.find(p=>p.on)||{n:1}).n;S.follow=S.sel;showLobby(false);changed();

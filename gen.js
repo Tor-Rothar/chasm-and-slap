@@ -270,6 +270,15 @@ function solve(D,upTo){
   return {ok,reached:reached.size,rooms,closed:D.links.filter(l=>!isOpen(l)).length};
 }
 
+// coût (en PM) pour atteindre chaque case depuis (sx,sy), jusqu'à max ; 0 = inatteignable (ou départ). Mêmes règles que findPath.
+function costMap(t,sx,sy,blocked,max){const B=blocked||new Set(),out=new Float32Array(RW*RH),lim=Math.round(max*2);
+  const fl=(x,y)=>x>=0&&y>=0&&x<RW&&y<RH&&t[y*RW+x]===T.FLOOR;
+  const dist=new Int32Array(RW*RH).fill(1e9),s=sy*RW+sx,bk=[[s]];dist[s]=0;
+  for(let c=0;c<bk.length&&c<=lim;c++){const L=bk[c];if(!L)continue;
+    for(const i of L){if(dist[i]!==c)continue;if(i!==s)out[i]=c/2;if(i!==s&&!fl(i%RW,(i/RW)|0))continue;const x=i%RW,y=(i/RW)|0;
+      for(const [dx,dy,w] of MOVES){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=RW||ny>=RH)continue;const j=ny*RW+nx;if(B.has(j)||!walk(t[j]))continue;
+        if(dx&&dy&&(!fl(x+dx,y)||!fl(x,y+dy)))continue;const nc=c+w;if(nc<=lim&&nc<dist[j]){dist[j]=nc;(bk[nc]=bk[nc]||[]).push(j)}}}}
+  return out}
 // chemin le moins coûteux, 8 directions : côté = 1 point, diagonale = 1,5 point. blocked : cases occupées.
 const MOVES=[[1,0,2],[-1,0,2],[0,1,2],[0,-1,2],[1,1,3],[1,-1,3],[-1,1,3],[-1,-1,3]];
 // les portes et l'escalier ne se traversent pas : on n'y entre que comme destination (pour quitter la salle ou l'étage)
@@ -286,5 +295,5 @@ function findPath(t,sx,sy,tx,ty,blocked){
   if(prev[g]<0)return null;
   const p=[];for(let i=g;i!==s;i=prev[i])p.push([i%RW,(i/RW)|0]);return {path:p.reverse(),cost:dist[g]/2};
 }
-root.GB={mulberry32,seedNum,reach8,RW,RH,FW,FH,NFLOORS,T,DIRS,OPP,DK,SX,SY,DOOR_TILES,STAIR_TILES,PILLARS6,M8,LAYOUTS,CFG,HINTS,RIDDLES,SEED_RE,cleanSeed,genDungeon,roomTiles,findPath,walk,solve};
+root.GB={costMap,mulberry32,seedNum,reach8,RW,RH,FW,FH,NFLOORS,T,DIRS,OPP,DK,SX,SY,DOOR_TILES,STAIR_TILES,PILLARS6,M8,LAYOUTS,CFG,HINTS,RIDDLES,SEED_RE,cleanSeed,genDungeon,roomTiles,findPath,walk,solve};
 })(typeof window!=='undefined'?window:globalThis);

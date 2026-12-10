@@ -88,7 +88,7 @@ const natPoints=(N,lv)=>N.pc+N.pcl*(lv-1);
 function monStats(t,lv){const b=MONSTERS[t],N=NATURES[b.nat],c=autoCars(natPoints(N,lv),b.sp,lv),F=c.for,D=c.dex,C=c.con;
   const ranged=b.sp==='dex'&&N.rgDex,d=ranged?N.rgDex.d:N.d;
   return {nom:b.nom,lv,img:b.img,col:b.col,rg:b.rg,d,db:Math.floor((ranged?D:F)/2),hit:D,dex:D,
-    pv:N.pvb+2*C+2*(lv-1),def:8+Math.floor(D/4),pm:Math.max(1,2+Math.floor(D/4)+(N.pmB||0)),xp:10*lv,po:[1,2+lv],dd:8+Math.floor(lv/2),F,D,C}}
+    pv:N.pvb+2*C+2*(lv-1),def:8+Math.floor(D/4),pm:Math.max(1,2+Math.floor(D/2)/2+(N.pmB||0)),xp:10*lv,po:[1,2+lv],dd:8+Math.floor(lv/2),F,D,C}}
 const defaultMonLevel=(t,floor)=>Math.max(1,floor+1);
 // natures possibles à un étage (k à partir de 1)
 const naturesAt=k=>Object.keys(NATURES).filter(n=>NATURES[n].fl[0]<=k&&k<=NATURES[n].fl[1]);
@@ -110,7 +110,7 @@ function derive(s){
   const w=ITEMS[s.eq.m1]||null,sh=ITEMS[s.eq.m2]&&ITEMS[s.eq.m2].slot==='bouclier'?ITEMS[s.eq.m2]:null,ar=ITEMS[s.eq.ar]||null;
   const pvMax=((RACES[s.r]||{}).pvb||10)+2*C+2*(s.lv-1)+(s.sk.robustesse?5:0);
   const ppMax=W;
-  const pm=Math.max(1,2+Math.floor(D/4)+(ar&&ar.pm||0));
+  const pm=Math.max(1,2+Math.floor(D/2)/2+(ar&&ar.pm||0)); // vitesse au demi-PM près
   const def=8+(ar?ar.def:0)+(sh?sh.def:0)+Math.floor(D/4)+(s.sk.esquive?1:0)+(sh&&s.sk.maitrise_bouclier?1:0)+(s.bf.bou?2:0);
   const st=w?w.st:['for'],dmgStat=Math.max(...st.map(k=>car(s,k)));
   return {pvMax,ppMax,pm,def,weapon:w,wName:w?w.nom:'Mains nues',d:w?w.d:2,rg:w?w.rg:1,dmgB:Math.floor(dmgStat/2)+((w&&w.db)||0),hit:D+(s.bf.ben?2:0)+((w&&w.hb)||0),intB:(w&&w.intB)||0,F,D,I,W,C};

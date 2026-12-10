@@ -8,8 +8,10 @@ Jeu de rôle et de plateau en navigateur (PC et smartphone), façon donjon vu de
 3. La page est servie à l'adresse `https://<votre-compte>.github.io/<dépôt>/`.
 
 ## Jouer à plusieurs
-Le MJ clique sur « Créer et héberger », puis donne son numéro de DJ et son code d'accès aux joueurs.
-Hors de claude.ai, les navigateurs se connectent entre eux en WebRTC grâce à PeerJS (service public gratuit de mise en relation).
+- **Serveur (recommandé en 4G/5G)** : déployez le dossier `server/` sur Render (voir `server/README.md`), puis collez son adresse dans « Adresse du serveur ». Le DJ automatique tourne sur le serveur.
+- **Navigateur du créateur** : le créateur héberge depuis sa page (MJ humain ou MJ auto) ; les navigateurs se connectent entre eux grâce à PeerJS.
+
+On clique sur « Créer et héberger », puis on donne le numéro de DJ et le code d'accès aux joueurs.
 
 ## Fichiers
 - `index.html` : la page et le moteur de jeu
