@@ -362,6 +362,8 @@ function hurt(B,dmg,A){const oB=eObj(B);
     if(B[0]==='n'&&oB.att==='ennemi'){shareXP(oB.f,oB.rx,oB.ry,10*s.lv,s.nm);lootOf(oB,s.lv)}}}
 // attaque d'opportunité : quand X quitte le contact d'un adversaire (sauf désengagement)
 // ennemis au contact d'une entité (pour la règle du tir au contact)
+// un tireur qui commence son tour au contact d'un ennemi garde le désavantage tout le tour, même s'il s'éloigne
+const startedInMelee=X=>{const c=S.G.cb,e=c&&c.ord[c.i];return !!(c&&c.mel&&e&&same(e,X))};
 const meleeFoes=X=>{const o=eObj(X);if(!o)return [];return opponents(X,entsIn(o.f,o.rx,o.ry)).filter(Y=>eActive(Y)&&cheb(eObj(Y),o)===1)};
 function aooFor(X,nx,ny,dis){const c=S.G.cb,o=eObj(X);if(!c||!inCbt(o)||dis)return true;
   for(const Y of entsIn(c.f,c.rx,c.ry).filter(Y=>!same(Y,X)&&opponents(Y,[X]).length)){
@@ -396,7 +398,7 @@ function advance(){const c=S.G.cb;if(!c)return;
   if(!pjsIn(c.f,c.rx,c.ry).some(p=>!sh(p.n).ko))return endCombat(false);
   for(let k=0;k<c.ord.length*2+2;k++){
     c.i++;if(c.i>=c.ord.length){c.i=0;c.rd++;c.aoo=[]}
-    const e=c.ord[c.i];if(!eIn(e,c.f,c.rx,c.ry)||!eAlive(e)||(e[0]==='p'&&!pjOf(e[1]).on))continue;const o=eObj(e),s=eSheet(e);
+    const e=c.ord[c.i];if(!eIn(e,c.f,c.rx,c.ry)||!eAlive(e)||(e[0]==='p'&&!pjOf(e[1]).on))continue;const o=eObj(e),s=eSheet(e);c.mel=meleeFoes(e).length>0;
     if(o.calm>0){o.calm--;if(!o.calm)addLog(`${eName(e)} sort de sa torpeur.`);continue}
     if(e[0]==='n'&&eSide(e)==='neutre')continue;
     if(e[0]==='p'&&!sh(e[1]).ok)continue;
