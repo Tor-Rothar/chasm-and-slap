@@ -2,7 +2,7 @@
 // Graine du donjon : un mot de 3 à 9 lettres + 1 à 3 chiffres (ex. « ombre42 »).
 // Graine d'étage : « ombre42/2 », puis « ombre42/2b », « /2c »… si l'étage n'est pas faisable.
 (function(root){
-const RW=32,RH=18,FW=20,FH=20,NFLOORS=4;
+const RW=32,RH=18,FW=20,FH=20,NFLOORS=20;
 const T={FLOOR:0,WALL:1,DOOR:2,UP:3,DOWN:4,PILLAR:5,RUBBLE:6,WATER:7,FURN:8};
 const DIRS={n:[0,-1],e:[1,0],s:[0,1],w:[-1,0]},OPP={n:'s',s:'n',e:'w',w:'e'},DK=['n','e','s','w'];
 const SX=15,SY=8;
@@ -46,14 +46,17 @@ function genDungeon(seed){
   const D={seed,floors:[],groups:[],links:[],items:[],lk:{},used:[],fseeds:[]};
   for(let k=0;k<NFLOORS;k++){
     for(let a=0;a<=CFG.retries;a++){
-      const fs=`${seed}/${k+1}${a?String.fromCharCode(97+a):''}`,snap=a<CFG.retries?structuredClone(D):null;
+      const fs=`${seed}/${k+1}${a?String.fromCharCode(97+a):''}`,last=a===CFG.retries;
+      // instantané léger : seul l'étage précédent peut être modifié (escalier gardé, objets d'un ensemble sur 2 étages)
+      const snap=last?null:{prev:k?structuredClone(D.floors[k-1]):null,nG:D.groups.length,nL:D.links.length,nI:D.items.length,lk:Object.assign({},D.lk),used:D.used.slice()};
       const sn=seedNum(fs),r=mulberry32(sn);
       const ups=k?D.floors[k-1].downs:[{x:ri(r,5,14),y:ri(r,5,14)}];
       const f=genFloor(D,k,ups,k<NFLOORS-1,r,sn);D.floors.push(f);
       placeSystems(D,f,r);
-      const res=solve(D);
+      const res=solve(D,k);
       if(res.ok||!snap){D.fseeds.push(res.ok?fs:fs+' (non vérifiée)');break}
-      for(const key of Object.keys(D))D[key]=snap[key];
+      D.floors.length=k;if(snap.prev)D.floors[k-1]=snap.prev;
+      D.groups.length=snap.nG;D.links.length=snap.nL;D.items.length=snap.nI;D.lk=snap.lk;D.used=snap.used;
     }
   }
   return D;
@@ -125,7 +128,7 @@ function genFloor(D,k,ups,hasDown,r,sn){
     const L=mkLink({type:'free',kind:'door',from:par,to:gi,f:k,rx:o.x,ry:o.y,dir:d});
     D.lk[`${k},${o.x},${o.y},${d}`]=L.id;D.lk[`${k},${o.x+DIRS[d][0]},${o.y+DIRS[d][1]},${OPP[d]}`]=L.id;
   }
-  for(const o of rooms)o.kind=o.stair?pick(r,['vide','colonnade']):weighted(r,WEIGHTS[k]);
+  for(const o of rooms)o.kind=o.stair?pick(r,['vide','colonnade']):weighted(r,WEIGHTS[Math.min(3,Math.floor(k/5))]);
   return {k,sn,rooms,ups:ups.map(p=>({...p})),downs,start:{...ups[0]},groups:loc.map((_,i)=>base+i)};
 }
 
@@ -231,17 +234,27 @@ function roomTiles(D,k,room){
 
 // ---------------------------------------------------------------- étape 6 : solveur
 // Joue le donjon déjà généré : on part de l'entrée, on ramasse ce qui est atteignable, on ouvre ce qui peut l'être, jusqu'à ne plus rien changer.
-function solve(D){
+// upTo (facultatif) : vérifie seulement l'étage upTo, les étages précédents étant déjà validés (ils restent tous ouverts)
+function solve(D,upTo){
   const nf=D.floors.length,op=new Set(),inv=new Set(),levers=new Set();
+  const inc=upTo!=null&&upTo>0,lo=inc?upTo-1:0;
   const isOpen=L=>!L||L.type==='free'||op.has(L.id);
   const canOpen=L=>{if(L.type==='key'||L.type==='pwd')return D.items.filter(i=>i.link===L.id).every(i=>inv.has(i.id));
     if(L.type==='riddle')return true;if(L.type==='lever')return levers.has(L.id);return false};
-  for(const fl of D.floors)for(const o of fl.rooms){roomTiles(D,fl.k,o);if(!o.ok)return {ok:false,why:'salle'}}
+  // seules les salles qui portent un objet, un gardien ou un levier doivent être validées ; les autres sont calculées à la demande (salle nue en dernier recours)
+  for(let k=lo;k<nf;k++)for(const o of D.floors[k].rooms){if(!o.items.length&&!o.guards.length&&!o.lever)continue;roomTiles(D,k,o);if(!o.ok)return {ok:false,why:'salle'}}
+  // acquis des étages déjà validés
+  let firstL=0,firstI=0;
+  if(inc){firstL=D.links.findIndex(L=>D.groups[L.to].f>=upTo);if(firstL<0)firstL=D.links.length;
+    for(const L of D.links)if(L.id<firstL)op.add(L.id);
+    for(const it of D.items)if(D.groups[D.links[it.link].to].f<upTo)inv.add(it.id);
+    for(const L of D.links)if(L.type==='lever'&&L.id<firstL)levers.add(L.id)}
   let reached;
   for(let it=0;it<200;it++){
-    reached=new Set();const st=D.floors[0].start,q=[[0,st.x,st.y]];reached.add(`0,${st.x},${st.y}`);
+    reached=new Set();const q=[];
+    const go=(k2,x2,y2)=>{if(k2<lo)return;const key=`${k2},${x2},${y2}`;if(!reached.has(key)){reached.add(key);q.push([k2,x2,y2])}};
+    if(inc){for(const o of D.floors[lo].rooms)go(lo,o.x,o.y)}else{const st=D.floors[0].start;go(0,st.x,st.y)}
     for(let h=0;h<q.length;h++){const [k,x,y]=q[h],o=D.floors[k].rooms[y*FW+x];
-      const go=(k2,x2,y2)=>{const key=`${k2},${x2},${y2}`;if(!reached.has(key)){reached.add(key);q.push([k2,x2,y2])}};
       for(const d of DK)if(o.doors[d]){const id=D.lk[`${k},${x},${y},${d}`];if(isOpen(id==null?null:D.links[id]))go(k,x+DIRS[d][0],y+DIRS[d][1])}
       if(o.stair==='down'&&k+1<nf&&isOpen(D.links[D.lk[`${k},${x},${y},down`]]))go(k+1,x,y);
       if(o.stair==='up'&&k>0)go(k-1,x,y)}
@@ -252,7 +265,7 @@ function solve(D){
     for(const L of D.links){if(isOpen(L))continue;const side=`${L.f},${L.rx},${L.ry}`;if(reached.has(side)&&canOpen(L)){op.add(L.id);ch=true}}
     if(!ch)break;
   }
-  const rooms=D.floors.reduce((a,f)=>a+f.rooms.length,0);
+  let rooms=0;for(let k=lo;k<nf;k++)rooms+=D.floors[k].rooms.length;
   const ok=reached.size===rooms&&D.links.every(isOpen)&&inv.size===D.items.length;
   return {ok,reached:reached.size,rooms,closed:D.links.filter(l=>!isOpen(l)).length};
 }
@@ -273,5 +286,5 @@ function findPath(t,sx,sy,tx,ty,blocked){
   if(prev[g]<0)return null;
   const p=[];for(let i=g;i!==s;i=prev[i])p.push([i%RW,(i/RW)|0]);return {path:p.reverse(),cost:dist[g]/2};
 }
-root.GB={RW,RH,FW,FH,NFLOORS,T,DIRS,OPP,DK,SX,SY,DOOR_TILES,STAIR_TILES,PILLARS6,M8,LAYOUTS,CFG,HINTS,RIDDLES,SEED_RE,cleanSeed,genDungeon,roomTiles,findPath,walk,solve};
+root.GB={mulberry32,seedNum,reach8,RW,RH,FW,FH,NFLOORS,T,DIRS,OPP,DK,SX,SY,DOOR_TILES,STAIR_TILES,PILLARS6,M8,LAYOUTS,CFG,HINTS,RIDDLES,SEED_RE,cleanSeed,genDungeon,roomTiles,findPath,walk,solve};
 })(typeof window!=='undefined'?window:globalThis);
