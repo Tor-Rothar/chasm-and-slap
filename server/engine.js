@@ -25,14 +25,17 @@ function flash(s){note=s;noteT=Date.now();render();setTimeout(render,3200)}
 // ================= moteur (MJ, autorité) =================
 function startGame(seed,role,auto){
   S.D=genDungeon(seed);const st=S.D.floors[0].start;
-  S.G={v:4,seed:S.D.seed,dj:S.dj,pj:SPAWN.map((p,i)=>({n:i+1,on:i===0?1:0,f:0,rx:st.x,ry:st.y,x:p[0],y:p[1],tg:0,ctl:0,peer:null,imm:0})),inv:{k:[],p:[]},op:[],tk:[],dlg:null,log:[],vis:[],res:[],ch:[null,null,null,null,null,null,null,null],mo:[],np:[],ack:{},say:{},sid:0,vote:null,mid:0,cb:null,ask:null,rest:{s:2,l:0,d:0},rev:[],fl:0,gd:[],gid:0,pd:{},ws:{},sr:[],over:null,auto:auto===false?0:1};
+  S.G={v:4,seed:S.D.seed,dj:S.dj,pj:SPAWN.map((p,i)=>({n:i+1,on:i===0?1:0,f:0,rx:st.x,ry:st.y,x:p[0],y:p[1],tg:0,ctl:0,peer:null,imm:0})),inv:{k:[],p:[]},op:[],tk:[],dlg:null,log:[],vis:[],res:[],ch:[null,null,null,null,null,null,null,null],mo:[],np:[],ack:{},say:{},sid:0,vote:null,mid:0,cb:null,ask:null,rest:{s:2,l:0,d:0},rev:[],fl:0,gd:[],gid:0,pd:{},ws:{},sr:[],over:null,auto:auto===false?0:1,dif:1,dv:{}};
   VIS=S.D.floors.map(()=>new Set());RES=S.D.floors.map(()=>new Set());PATH={};markVis(pjOf(1));
   S.role=role;S.sel=1;S.follow=1;
   addLog('Le groupe descend l’escalier de pierre. Le Gouffre s’ouvre sous vos pieds.');
   changed();
 }
 const markVis=p=>VIS[p.f].add(p.ry*FW+p.rx);
-function changed(){if(!S.G)return;if(isMJ()){checkCombat();checkResolved();S.G.vis=VIS.map(enc);S.G.res=RES.map(enc);save();publish()}render()}
+// un PJ à terre (ou hors jeu) dont c'est le tour termine automatiquement son tour
+function autoEndKO(){const c=S.G.cb;for(let k=0;c&&S.G.cb===c&&k<10;k++){const e=c.ord[c.i];if(!e||e[0]!=='p')return;const s=sh(e[1]);
+  if(!(s.ko||!pjOf(e[1]).on))return;addLog(`${pname(e[1])} est ${s.ko?'à terre':'absent'} : fin de tour automatique.`);advance()}}
+function changed(){if(!S.G)return;if(isMJ()){checkCombat();autoEndKO();checkDif();checkResolved();S.G.vis=VIS.map(enc);S.G.res=RES.map(enc);save();publish()}render()}
 const ON=(p,f,rx,ry)=>p.on&&p.f===f&&p.rx===rx&&p.ry===ry;
 const fmt=v=>String(Math.round(v*10)/10).replace('.',',');
 const tilesOf=p=>roomTiles(S.D,p.f,roomOf(p.f,p.rx,p.ry));
@@ -44,6 +47,7 @@ function bodies(f,rx,ry,except,exMon,exNpc){const ex=[].concat(except||[]),B=new
   for(const m of S.G.mo)if(m.pv>0&&m.id!==exMon&&m.f===f&&m.rx===rx&&m.ry===ry)B.add(m.y*RW+m.x);
   for(const q of S.G.np)if(q.id!==exNpc&&q.f===f&&q.rx===rx&&q.ry===ry)B.add(q.y*RW+q.x);
   if(isShopRoom(f,rx,ry))B.add(SHOP_POS[1]*RW+SHOP_POS[0]);
+  if(isTavRoom(f,rx,ry))B.add(TAV_POS[1]*RW+TAV_POS[0]);
   return B}
 function pathFor(n,x,y){const p=pjOf(n);return findPath(tilesOf(p),p.x,p.y,x,y,bodies(p.f,p.rx,p.ry,n))}
 const M8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
@@ -114,8 +118,8 @@ function arrive(n,intent){
 function tryExit(n,o){
   const p=pjOf(n),{f,rx,ry}=p,grp=S.G.pj.filter(q=>ON(q,f,rx,ry)&&!sh(q.n).ko);
   const cells=o.door?DOOR_TILES[o.door]:STAIR_TILES,isOn=q=>cells.some(([x,y])=>x===q.x&&y===q.y);
-  const on=grp.filter(isOn).length,need=Math.ceil(grp.length/2);
-  if(on<need){addLog(`PJ ${n} attend ${o.door?'dans la porte':'sur l’escalier'} (${on}/${grp.length} — il en faut ${need}).`);return}
+  const vot=grp.filter(q=>!q.mc),on=vot.filter(isOn).length,need=Math.ceil(vot.length/2);
+  if(on<need){addLog(`PJ ${n} attend ${o.door?'dans la porte':'sur l’escalier'} (${on}/${vot.length} — il en faut ${need}).`);return}
   if(o.stair==='up'&&f===0){addLog('La lumière du jour filtre là-haut… Pas question de remonter maintenant.');return}
   if(!gate(n,linkAt(f,rx,ry,o.door||o.stair)))return;
   let nf=f,nrx=rx,nry=ry,from;
@@ -129,7 +133,7 @@ function tryExit(n,o){
   const who=grp.length>1?`Le groupe (${grp.length} PJ)`:`PJ ${n}`;
   if(o.stair)addLog(`${who} ${o.stair==='up'?'remonte':'descend'} à l’étage ${nf+1}.`+(o.stair==='down'?' L’air est plus froid.':''));
   else if(first)addLog(`${who} découvre : ${LAYOUTS[nr.layout][0]} (groupe ${gname(nr.g)}).`);
-  if(o.stair==='down'&&nf>S.G.fl){S.G.fl=nf;const x=10*(nf+1);for(const q of grp)addXP(q.n,x);addLog(`Nouvel étage atteint : +${x} XP chacun.`)}
+  if(o.stair==='down'&&nf>S.G.fl){S.G.fl=nf;const x=10*(nf+1);for(const q of S.G.pj)if(q.on)addXP(q.n,x);addLog(`Nouvel étage atteint : +${x} XP chacun.`)}
   leaveRoom(f,rx,ry);spawnRoom(nf,nrx,nry,from);
   const c=S.G.cb;if(c&&c.f===nf&&c.rx===nrx&&c.ry===nry)for(const q of grp)if(!c.ord.some(e=>e[0]==='p'&&e[1]===q.n))c.ord.push(['p',q.n]);
   for(const q of grp)stealthCheck(q.n);
@@ -154,6 +158,7 @@ function targetPos(p,t){const room=roomOf(p.f,p.rx,p.ry);roomTiles(S.D,p.f,room)
   if(t.k==='pillar')return t.x>=0&&t.y>=0&&t.x<RW&&t.y<RH&&tilesOf(p)[t.y*RW+t.x]===T.PILLAR?[t.x,t.y]:null;
   if(t.k==='guard'){const g=room.guards.find(g=>g.link===t.l&&!opened(S.D.links[g.link]));return g?[g.x,g.y]:null}
   if(t.k==='shop')return isShopRoom(p.f,p.rx,p.ry)?SHOP_POS:null;
+  if(t.k==='tav')return isTavRoom(p.f,p.rx,p.ry)?TAV_POS:null;
   if(t.k==='gd'){const g=S.G.gd.find(q=>q.id===t.id);return g&&g.f===p.f&&g.rx===p.rx&&g.ry===p.ry?[g.x,g.y]:null}
   return null}
 function canStand(p,x,y,ex){if(x<1||y<1||x>=RW-1||y>=RH-1)return false;return tilesOf(p)[y*RW+x]===T.FLOOR&&!bodies(p.f,p.rx,p.ry,ex).has(y*RW+x)}
@@ -181,10 +186,7 @@ function handleReq(n,rq){
   else if(rq.a==='act'&&rq.t&&typeof rq.t==='object'){const t={k:String(rq.t.k),n:rq.t.n|0,id:rq.t.id|0,x:rq.t.x|0,y:rq.t.y|0,l:rq.t.l|0};
     if(rq.v==='go'){const pos=targetPos(p,t);if(pos&&!p.ctl)approach(n,pos[0],pos[1],null)}else doAct(n,String(rq.v),t)}
   else if(rq.a==='self')doAct(n,String(rq.v),null);
-  else if(rq.a==='sheet'){const o=rq.o||{},s=sh(n);
-    if(o.op==='base')baseSheet(n,o.d);else if(o.op==='alloc'){if(inCbt(p))fail('Hors combat seulement.');else allocCar(s,Array.isArray(o.d)?o.d.map(v=>v|0):null,pname(n))}
-    else if(o.op==='skills'){if(inCbt(p))fail('Hors combat seulement.');else learnSkills(s,Array.isArray(o.ids)?o.ids.map(String):null,pname(n))}
-    else if(o.op==='equip')equip(n,o.i|0);else if(o.op==='unequip')unequip(n,String(o.sl));else if(o.op==='use')doAct(n,'use:'+(o.i|0),null);else if(o.op==='drop')dropItem(n,o.i|0);changed()}
+  else if(rq.a==='sheet'){const w=rq.who|0,T=w&&w!==n&&pjOf(w)&&pjOf(w).mc===n?w:n;sheetDo(T,rq.o||{});changed()}
   else if(rq.a==='buy'){buy(n,String(rq.id));changed()}
   else if(rq.a==='sell'){sell(n,rq.from==='bag'?'bag':'eq',rq.from==='bag'?rq.key|0:String(rq.key));changed()}
   else if(rq.a==='consent'){if(S.G.ask&&S.G.ask.b===n)resolveAsk(!!rq.ok)}
@@ -192,6 +194,8 @@ function handleReq(n,rq){
   else if(rq.a==='say')say(n,String(rq.t||''));
   else if(rq.a==='vote'){castVote(n,!!rq.ok);changed()}
   else if(rq.a==='propose'){proposeDelete(rq.n|0,n);changed()}
+  else if(rq.a==='fire'){if(!isMerc(n))proposeFire(rq.n|0,n);changed()}
+  else if(rq.a==='dif'){voteDif(n,rq.v|0);changed()}
   else if(rq.a==='newrun'&&S.G.over&&S.G.auto!==0){const sd=cleanSeed(String(rq.seed||''));if(SEED_RE.test(sd))newRun(sd)}
   else if(rq.a==='close'&&S.G.dlg&&S.G.dlg.pj===n&&S.G.dlg.shop){S.G.dlg=null;changed()}
   else if(['say','fight','leave'].includes(rq.a)&&S.G.dlg&&S.G.dlg.pj===n)dlgAct(rq.a,String(rq.w||'').slice(0,60));
@@ -199,7 +203,11 @@ function handleReq(n,rq){
 
 // ================= personnages, PNJ, shop, combat (MJ, autorité) =================
 const {NATURES,SPECS,autoCars,naturesAt,wanderStock,PORTRAITS,ATTITUDES,carCap,CARS,CAR_NAME,RACES,ITEMS,SHOP_BASE,BAG,SKILLS,ppCost,MONSTERS,monStats,defaultMonLevel,newSheet,car,meets,derive,xpNext,die}=GR;
-const SHOP_POS=[13,6];
+const SHOP_POS=[13,6],TAV_POS=[18,8];
+// portraits de PJ pour les PNJ de service (marchands, tavernier), tirés de la graine
+const npcImg=(f,rx,ry,k)=>PORTRAITS[(seedNum(S.D.seed+'/'+k+'/'+f+'/'+rx+'/'+ry))%PORTRAITS.length].id;
+// salle du tavernier : salle d'arrivée de chaque étage
+const isTavRoom=(f,rx,ry)=>{const s=S.D.floors[f].start;return s.x===rx&&s.y===ry};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const sh=n=>{const a=S.G.ch;if(!a[n-1])a[n-1]=newSheet();return a[n-1]};
 // marchand de la salle d'entrée (étage 1, stock de base sans limite) et marchand errant (un par étage, stock limité)
@@ -245,6 +253,9 @@ function opponents(e,list){const sd=eSide(e);
     if(sd==='foe')return s2==='pj'||(s2==='neutre'&&eObj(x).tg);if(sd==='pj')return s2==='foe';return false})}
 const hostileHere=(f,rx,ry)=>entsIn(f,rx,ry).some(e=>eSide(e)==='foe'&&eActive(e));
 const pjsIn=(f,rx,ry)=>S.G.pj.filter(p=>ON(p,f,rx,ry));
+// XP d'un ennemi vaincu : chaque PJ présent dans la salle (debout ou à terre) en reçoit une part égale
+function shareXP(f,rx,ry,xp,who){const ps=pjsIn(f,rx,ry).filter(p=>sh(p.n).ok);if(!ps.length)return;const part=Math.max(1,Math.round(xp/ps.length));
+  for(const p of ps)pendXP(f,rx,ry,p.n,part);addLog(`${who} : ${xp} XP, soit +${part} XP pour chacun des ${ps.length} PJ.`)}
 const monsIn=(f,rx,ry)=>S.G.mo.filter(m=>m.f===f&&m.rx===rx&&m.ry===ry&&m.pv>0);
 const inCbt=o=>{const c=S.G.cb;return !!c&&!!o&&o.f===c.f&&o.rx===c.rx&&o.ry===c.ry};
 const curEnt=()=>{const c=S.G.cb;return c?c.ord[c.i]:null};
@@ -252,7 +263,7 @@ const isCur=n=>{const e=curEnt();return !!e&&e[0]==='p'&&e[1]===n};
 
 // ---- XP ----
 function addXP(n,x){const s=sh(n);if(!s.ok)return;s.xp+=x;s.tx=(s.tx||0)+x;
-  while(s.xp>=xpNext(s.lv)){s.xp-=xpNext(s.lv);s.lv++;if(!(RACES[s.r]&&RACES[s.r].noCarLv2&&s.lv===2))s.pc+=2;s.pk+=1;s.pv+=2;
+  while(s.xp>=xpNext(s.lv)){s.xp-=xpNext(s.lv);s.lv++;s.pc+=2;if(!(RACES[s.r]&&RACES[s.r].noSkLv2&&s.lv===2))s.pk+=1;s.pv+=2;
     addLog(`${pname(n)} passe au niveau ${s.lv} ! Points à répartir hors combat.`)}}
 function onOpen(L){if(S.G.op.includes(L.id))return;S.G.op.push(L.id);
   const x=5*(L.f+1);for(const p of S.G.pj)if(p.on)addXP(p.n,x);
@@ -332,21 +343,26 @@ function attack(A,B,o={}){
   if(sA){const d=derive(sA);hit=d.hit+(o.hit||0)+(o.useInt?d.I-d.D:0);nd=o.dice||d.d;dB=o.useInt?Math.floor(d.I/2)+d.intB:d.dmgB;if(sA.bf.hid)delete sA.bf.hid}
   else{const ms=monStats(eObj(A).t,eObj(A).lv);hit=ms.hit;nd=ms.d;dB=ms.db}
   if(o.auto&&oB&&oB.calm>0){oB.calm=0;addLog(`${eName(B)} se réveille.`)}
-  const calmed=oB&&oB.calm>0;let r=die(20);if(calmed){const r2=die(20);r=Math.max(r,r2);oB.calm=0;addLog(`${eName(B)}, surpris dans sa torpeur, se réveille (avantage : ${r}).`)}
-  const crit=r===20,pen=sB&&sB.bf.par?3:0,def=eDef(B),tag=o.aoo?' (opportunité)':'';
-  if(!o.auto&&!crit&&r+hit-pen<def){addLog(`${eName(A)}${tag} rate ${eName(B)} (${r}+${hit-pen} contre ${def}).`);return}
+  const calmed=oB&&oB.calm>0,shotInMelee=!o.spell&&!o.aoo&&eRg(A)>1&&meleeFoes(A).length>0;let r=die(20);
+  if(calmed&&!shotInMelee){const r2=die(20);r=Math.max(r,r2);addLog(`${eName(B)}, surpris dans sa torpeur, se réveille (avantage : ${r}).`)}
+  else if(shotInMelee&&!calmed){const r2=die(20);r=Math.min(r,r2);addLog(`${eName(A)} tire au contact d’un ennemi (désavantage : ${r}).`)}
+  if(calmed)oB.calm=0;
+  const crit=!o.spell&&r===20,pen=sB&&sB.bf.par?3:0,def=eDef(B),tag=o.aoo?' (opportunité)':'';
+  if(!o.auto&&!o.spell&&!crit&&r+hit-pen<def){addLog(`${eName(A)}${tag} rate ${eName(B)} (${r}+${hit-pen} contre ${def}).`);return}
   let dmg=o.flat!=null?o.flat:die(nd)+(crit?die(nd):0)+dB;dmg=Math.max(1,dmg+(o.extra||0));
   addLog(`${eName(A)}${tag} ${o.verb||'frappe'} ${eName(B)}${crit?' — CRITIQUE':''} : ${dmg} dégâts.`);
   hurt(B,dmg,A);
 }
 function hurt(B,dmg,A){const oB=eObj(B);
   if(B[0]==='m'){oB.pv-=dmg;if(oB.pv<=0){addLog(`${mname(oB)} est vaincu !`);const ms=monStats(oB.t,oB.lv);
-      if(S.G.cb)S.G.cb.xp+=ms.xp;else if(A&&A[0]==='p')pendXP(oB.f,oB.rx,oB.ry,A[1],ms.xp);lootOf(oB,oB.lv)}return}
+      shareXP(oB.f,oB.rx,oB.ry,ms.xp,mname(oB));lootOf(oB,oB.lv)}return}
   const s=eSheet(B);s.pv=Math.max(0,s.pv-dmg);
   if(B[0]==='n'&&oB.att==='neutre'&&A&&eSide(A)==='pj'){oB.att='ennemi';addLog(`${s.nm} devient hostile !`)}
   if(s.pv<=0&&!s.ko){s.ko=1;addLog(`${eName(B)} est à terre !`);if(B[0]==='p'){S.G.rest.d++;delete PATH[B[1]]}
-    if(B[0]==='n'&&oB.att==='ennemi'){if(S.G.cb)S.G.cb.xp+=10*s.lv;else if(A&&A[0]==='p')pendXP(oB.f,oB.rx,oB.ry,A[1],10*s.lv);lootOf(oB,s.lv)}}}
+    if(B[0]==='n'&&oB.att==='ennemi'){shareXP(oB.f,oB.rx,oB.ry,10*s.lv,s.nm);lootOf(oB,s.lv)}}}
 // attaque d'opportunité : quand X quitte le contact d'un adversaire (sauf désengagement)
+// ennemis au contact d'une entité (pour la règle du tir au contact)
+const meleeFoes=X=>{const o=eObj(X);if(!o)return [];return opponents(X,entsIn(o.f,o.rx,o.ry)).filter(Y=>eActive(Y)&&cheb(eObj(Y),o)===1)};
 function aooFor(X,nx,ny,dis){const c=S.G.cb,o=eObj(X);if(!c||!inCbt(o)||dis)return true;
   for(const Y of entsIn(c.f,c.rx,c.ry).filter(Y=>!same(Y,X)&&opponents(Y,[X]).length)){
     if(!eActive(Y)||c.aoo.includes(Y.join(''))||eRg(Y)>1)continue;const oy=eObj(Y);
@@ -368,8 +384,7 @@ function startCombat(f,rx,ry){
 }
 function endCombat(win){const c=S.G.cb;if(!c)return;const here=pjsIn(c.f,c.rx,c.ry);
   for(const e of entsIn(c.f,c.rx,c.ry)){const s=eSheet(e);if(s){delete s.bf.par;delete s.bf.bou;delete s.bf.ben}}
-  if(win){const alive=here.filter(p=>!sh(p.n).ko),share=alive.length?Math.round(c.xp/alive.length):0;for(const p of alive)pendXP(c.f,c.rx,c.ry,p.n,share);
-    addLog(`Victoire ! ${c.xp} XP partagés : +${share} XP chacun${objDone(c.f,c.rx,c.ry)?'':' (en attente : terminez les objectifs de la salle)'}.`)}
+  if(win)addLog(`Victoire !${objDone(c.f,c.rx,c.ry)?'':' L’XP reste en attente : terminez les objectifs de la salle.'}`);
   else{addLog('Tout le groupe est à terre… Fin de partie.');S.G.over={fl:S.G.fl+1,at:Date.now()}}
   S.G.cb=null}
 function tickBuffs(s){for(const k of ['par','bou','ben'])if(s.bf[k]>0){s.bf[k]--;if(!s.bf[k])delete s.bf[k]}}
@@ -378,10 +393,12 @@ function advance(){const c=S.G.cb;if(!c)return;
   if(!pjsIn(c.f,c.rx,c.ry).some(p=>!sh(p.n).ko))return endCombat(false);
   for(let k=0;k<c.ord.length*2+2;k++){
     c.i++;if(c.i>=c.ord.length){c.i=0;c.rd++;c.aoo=[]}
-    const e=c.ord[c.i];if(!eIn(e,c.f,c.rx,c.ry)||!eAlive(e))continue;const o=eObj(e),s=eSheet(e);
+    const e=c.ord[c.i];if(!eIn(e,c.f,c.rx,c.ry)||!eAlive(e)||(e[0]==='p'&&!pjOf(e[1]).on))continue;const o=eObj(e),s=eSheet(e);
     if(o.calm>0){o.calm--;if(!o.calm)addLog(`${eName(e)} sort de sa torpeur.`);continue}
     if(e[0]==='n'&&eSide(e)==='neutre')continue;
+    if(e[0]==='p'&&!sh(e[1]).ok)continue;
     if(s)tickBuffs(s);
+    if(e[0]==='p'&&isMerc(e[1])){Object.assign(c,{pm:derive(s).pm,act:1,bon:1,dis:0,chg:0});const tok=c.rd+':'+c.i;c.tok=tok;setTimeout(()=>{if(S.G.cb===c&&c.tok===tok)aiMerc(e)},550);return}
     if(e[0]==='p'){Object.assign(c,{pm:derive(s).pm,act:1,bon:1,dis:0,chg:0});addLog(`Tour ${c.rd} : à ${pname(e[1])} de jouer.`);return}
     Object.assign(c,{pm:s?derive(s).pm:monStats(o.t,o.lv).pm,act:1,bon:0,dis:0});const tok=c.rd+':'+c.i;c.tok=tok;
     setTimeout(()=>{if(S.G.cb===c&&c.tok===tok)aiTurn(e)},550);return}
@@ -401,11 +418,40 @@ function planTo(e,target,pm,rg){
 async function entMove(e,steps,aoo){const c=S.G.cb,o=eObj(e);
   for(const [x,y] of steps){if(S.G.cb!==c)return false;if(!aooFor(e,x,y,!aoo)){changed();return false}o.x=x;o.y=y;changed();await sleep(150)}
   return true}
+// tireurs (arme ou attaque à distance) : se placer à la portée maximale de la cible ;
+// au contact d'un ennemi, 1d6 : 1-2 attaque au contact (désavantage), 3-4 désengagement et éloignement maximal,
+// 5-6 recule jusqu'à sa portée en subissant les attaques d'opportunité, puis tire
+function reachCells(e,pm){const o=eObj(e),t=tilesOf(o),cm=GB.costMap(t,o.x,o.y,bodiesFor(e),pm),out=[{x:o.x,y:o.y,c:0}];
+  for(let i=0;i<cm.length;i++)if(cm[i]>0&&cm[i]<=pm&&t[i]===T.FLOOR)out.push({x:i%RW,y:(i/RW)|0,c:cm[i]});return out}
+function pathTo(e,x,y){const o=eObj(e);if(o.x===x&&o.y===y)return [];const r=findPath(tilesOf(o),o.x,o.y,x,y,bodiesFor(e));return r?r.path:[]}
+async function aiRanged(e,c,o,pm,rg,tg){
+  const P=x=>eObj(x),tl=tilesOf(o),low=a=>a.slice().sort((a,b)=>eDef(a)-eDef(b))[0];
+  const sight=(x,y,tp)=>cheb({x,y},tp)<=rg&&los(tl,x,y,tp.x,tp.y),safe=q=>tg.every(x=>cheb(P(x),q)>=2);
+  const kite=tp=>{let best=null;for(const q of reachCells(e,pm)){if(!sight(q.x,q.y,tp)||!safe(q))continue;const sc=cheb(q,tp)*10-q.c;if(!best||sc>best.sc)best={...q,sc}}return best};
+  const contact=tg.filter(x=>cheb(P(x),o)===1);let target=null,mode='tir',aoo=true,ok=true;
+  if(contact.length){const r=die(6);
+    if(r<=2){mode='contact';target=low(contact)}
+    else if(r<=4){mode='fuite';aoo=false;addLog(`${eName(e)} se désengage et prend ses distances.`)}
+    else{mode='recul';addLog(`${eName(e)} recule pour tirer, quitte à encaisser des coups.`)}}
+  if(mode==='fuite'){let best=null;for(const q of reachCells(e,pm)){const m=Math.min(...tg.map(x=>cheb(P(x),q))),sc=m*10-q.c;if(!best||sc>best.sc)best={...q,sc}}
+    if(best)ok=await entMove(e,pathTo(e,best.x,best.y),false)}
+  else{
+    if(!target){const marked=eSide(e)==='foe'?tg.find(x=>P(x).tg):null;
+      const cand=tg.map(x=>({x,k:kite(P(x))})).filter(z=>z.k);
+      target=marked&&cand.some(z=>same(z.x,marked))?marked:cand.length?low(cand.map(z=>z.x)):(marked||tg.slice().sort((a,b)=>cheb(P(a),o)-cheb(P(b),o))[0])}
+    const tp=P(target);
+    if(mode!=='contact'){const k=kite(tp);
+      if(k){if(k.x!==o.x||k.y!==o.y)ok=await entMove(e,pathTo(e,k.x,k.y),aoo)}
+      else if(!sight(o.x,o.y,tp)){const pl=planTo(e,tp,pm,rg);ok=await entMove(e,pl.steps,aoo)}}
+    if(ok&&S.G.cb===c&&eAlive(e)&&eAlive(target)&&cheb(tp,o)<=rg&&los(tilesOf(o),o.x,o.y,tp.x,tp.y))attack(e,target,{verb:'touche à distance'})}
+  if(S.G.cb!==c)return;
+  changed();await sleep(350);const ce=curEnt();if(S.G.cb===c&&ce&&same(ce,e)){advance();changed()}}
 // comportement commun aux créatures, ennemis et alliés
 async function aiTurn(e){
   const c=S.G.cb;if(!c||!eAlive(e)){advance();return changed()}
   const o=eObj(e),pm=c.pm,rg=eRg(e),here=entsIn(c.f,c.rx,c.ry),tg=opponents(e,here);
   if(!tg.length){advance();return changed()}
+  if(rg>1)return aiRanged(e,c,o,pm,rg,tg);
   const P=x=>eObj(x),low=a=>a.slice().sort((a,b)=>eDef(a)-eDef(b))[0],reach=x=>planTo(e,P(x),pm,rg).reach;
   const contact=tg.filter(x=>cheb(P(x),o)===1);let target=null,attackIt=true,aoo=true;
   const marked=eSide(e)==='foe'?tg.find(x=>P(x).tg):null;
@@ -444,7 +490,9 @@ function options(n,t){
   const T2=t.k==='mon'?['m',t.id]:t.k==='npc'?['n',t.id]:t.k==='pj'?['p',t.n]:null;
   const foe=T2&&(eSide(T2)==='foe'||eSide(T2)==='neutre')&&T2[0]!=='p';
   if(foe){
-    if(fight&&act){if(inRange(p,pos,dv.rg))out.push({v:'attack',label:`Attaquer (${dv.wName})`});
+    // arme à distance : si un ennemi est au contact, on doit viser un ennemi au contact (avec désavantage)
+    const mf=dv.rg>1?meleeFoes(['p',n]):[],mustMelee=mf.length>0&&d!==1;
+    if(fight&&act){if(inRange(p,pos,dv.rg)&&!mustMelee)out.push({v:'attack',label:`Attaquer (${dv.wName})${mf.length?' — désavantage':''}`});
       for(const id in s.sk){const K=SKILLS[id];if(K.k!=='attaque')continue;const cst=ppCost(id),rg=K.rg||(id==='coup_puissant'?1:dv.rg);
         if(s.pp>=cst&&inRange(p,pos,rg))out.push({v:'sk:'+id,label:`${K.nom}${cst?' ('+cst+' PP)':''}`})}
       if(d===1)out.push({v:'push',label:'Pousser (test FOR)'})}
@@ -464,6 +512,7 @@ function options(n,t){
   if(t.k==='pillar'&&d===1)out.push({v:'search',label:'Fouiller le pilier'});
   if(t.k==='guard'&&d===1&&!fight)out.push({v:'talk',label:'Parler'});
   if(t.k==='shop'&&d===1&&!fight)out.push({v:'shop',label:'Commercer'});
+  if(t.k==='tav'&&d===1&&!fight&&!p.mc)out.push({v:'hire',label:freeSlot()?'Engager un mercenaire (gratuit)':'Engager un mercenaire (aucune place libre)'});
   if(t.k==='gd'&&d<=1&&!fight&&!foeAlive(p.f,p.rx,p.ry))out.push({v:'take1',label:'Ramasser'});
   return out}
 function useAct(n){const c=S.G.cb;if(c&&inCbt(pjOf(n))){if(!isCur(n)||!c.act)return fail('Action déjà utilisée ce tour.');c.act=0}return true}
@@ -505,6 +554,7 @@ function doAct(n,v,t){
   else if(v==='end'){addLog(`${pname(n)} termine son tour.`);advance()}
   else if(v.startsWith('use:'))useItem(n,+v.slice(4));
   else if(v.startsWith('give:'))giveItem(n,+v.slice(5),E2);
+  else if(v==='hire')hireMerc(n);
   else if(v==='take'){for(const g of groundNear(p))take(n,g)}
   else if(v==='take1'){const g=S.G.gd.find(q=>q.id===t.id);if(g)take(n,g)}
   else if(v.startsWith('sk:')){const id=v.slice(3),K=SKILLS[id],cst=ppCost(id);if(!K||!s.sk[id]||s.pp<cst)return;
@@ -512,8 +562,8 @@ function doAct(n,v,t){
     const dur=Math.max(1,Math.floor(W/2)),A=['p',n];
     if(id==='coup_puissant')attack(A,E2,{extra:Math.floor(car(s,'for')/2),verb:'assène un coup puissant à'});
     else if(id==='frappe_precise')attack(A,E2,{hit:3,verb:'porte une frappe précise à'});
-    else if(id==='trait_magique')attack(A,E2,{auto:1,flat:Math.max(1,Math.floor(car(s,'int')/4))+derive(s).intB,verb:'lance un trait magique sur'});
-    else if(id==='trait_feu')attack(A,E2,{useInt:1,dice:6,verb:'embrase'});
+    else if(id==='trait_magique')attack(A,E2,{auto:1,spell:1,flat:Math.max(1,Math.floor(car(s,'int')/4))+derive(s).intB,verb:'lance un trait magique sur'});
+    else if(id==='trait_feu')attack(A,E2,{useInt:1,dice:6,verb:'embrase',spell:1});
     else if(id==='apaisement'){const o=eObj(E2),lv=E2[0]==='m'?o.lv:o.s.lv,r=die(20)+W;if(r>=10+lv){o.calm=Math.max(1,Math.floor(W/4));addLog(`${pname(n)} apaise ${eName(E2)} pour ${o.calm} tour(s).`)}else addLog(`${eName(E2)} ne se laisse pas apaiser (${r} contre ${10+lv}).`)}
     else if(id==='soin'){const qs=eSheet(E2),dq=derive(qs),h=2+Math.floor(W/2);qs.pv=Math.min(dq.pvMax,qs.pv+h);if(qs.ko&&qs.pv>0)qs.ko=0;addLog(`${pname(n)} soigne ${eName(E2)} (+${h} PV).`)}
     else if(id==='bouclier_arcanique'){eSheet(E2).bf.bou=dur;addLog(`${pname(n)} protège ${eName(E2)} : +2 en Défense pendant ${dur} tour(s).`)}
@@ -590,9 +640,9 @@ function spawnRoom(f,rx,ry,from){if(!isAuto()||isRes(f,rx,ry)||safeRoom(f,rx,ry)
   if(S.G.mo.some(m=>m.pv>0&&m.f===f&&m.rx===rx&&m.ry===ry)||S.G.np.some(q=>q.att==='ennemi'&&!q.s.ko&&q.f===f&&q.rx===rx&&q.ry===ry))return;
   const objs=roomObjectives(f,rx,ry),keys=objs.filter(o=>o.k==='key'&&!o.done).map(o=>o.id);
   if(!objs.some(o=>!o.done)&&Math.random()<0.6)return;
-  const k=f+1,pjs=pjsIn(f,rx,ry),budget=Math.max(1,Math.round(pjs.reduce((a,p)=>a+(sh(p.n).ok?sh(p.n).lv:1),0)*1.5));
-  const nats=naturesAt(k),foePJ=!nats.length||Math.random()<0.15,nat=foePJ?null:pickR(nats),lo=Math.max(1,k-2);
-  const lvs=[];let left=budget;while(lvs.length<10&&(left>0||!lvs.length)){const lv=lo+Math.floor(Math.random()*(k-lo+1));lvs.push(lv);left-=lv}
+  const D=difOf(),k=f+1,pjs=pjsIn(f,rx,ry),budget=Math.max(1,Math.round(pjs.reduce((a,p)=>a+(sh(p.n).ok?sh(p.n).lv:1),0)*1.5*D.k));
+  const nats=naturesAt(k),foePJ=!nats.length||Math.random()<0.15,nat=foePJ?null:pickR(nats),lo=Math.max(1,k-2)+D.lv,hi=k+D.lv;
+  const lvs=[];let left=budget;while(lvs.length<10&&(left>0||!lvs.length)){const lv=lo+Math.floor(Math.random()*(hi-lo+1));lvs.push(lv);left-=lv}
   const t=roomTiles(S.D,f,roomOf(f,rx,ry)),B=bodies(f,rx,ry,[]),seen=reach8(t,from,new Set()),cells=[];
   for(let y=2;y<RH-2;y++)for(let x=2;x<RW-2;x++){const i=y*RW+x;if(t[i]!==T.FLOOR||B.has(i)||!seen[i])continue;cells.push([x,y,Math.min(...from.map(([a,b])=>Math.max(Math.abs(a-x),Math.abs(b-y))))])}
   cells.sort((a,b)=>b[2]-a[2]);const pool=cells.slice(0,Math.max(lvs.length*3,Math.ceil(cells.length*0.4)));const ids=[];
@@ -603,6 +653,41 @@ function spawnRoom(f,rx,ry,from){if(!isAuto()||isRes(f,rx,ry)||safeRoom(f,rx,ry)
   keys.forEach((id,i)=>{const o=eObj(ids[i%ids.length]);(o.ks=o.ks||[]).push(id)});
   setRes(f,rx,ry,false);pendOf(f,rx,ry).c=1;
   addLog(foePJ?`Des aventuriers hostiles vous attendent ici (${ids.length}) !`:`${ids.length>1?ids.length+' créatures':'Une créature'} (${NATURES[nat].nom.toLowerCase()}) surgi${ids.length>1?'ssent':'t'} !`+(keys.length?' L’une d’elles porte une clef.':''))}
+// difficulté : coefficient du budget de créatures et bonus de niveau ; change si 100 % des PJ actifs la choisissent, hors combat
+const DIFS=[{nom:'Facile',k:0.7,lv:0},{nom:'Normal',k:1,lv:0},{nom:'Difficile',k:1.4,lv:1},{nom:'Cauchemar',k:1.8,lv:2}];
+const difOf=()=>DIFS[S.G.dif==null?1:S.G.dif];
+const activePJ=()=>S.G.pj.filter(p=>p.on&&!p.mc&&sh(p.n).ok);
+function voteDif(n,v){if(!(v>=0&&v<DIFS.length))return;S.G.dv=S.G.dv||{};S.G.dv[n]=v;addLog(`${pname(n)} vote pour la difficulté « ${DIFS[v].nom} ».`);checkDif()}
+function checkDif(){const dv=S.G.dv;if(!dv||S.G.cb)return;const act=activePJ();if(!act.length)return;const v=dv[act[0].n];
+  if(v==null||!act.every(p=>dv[p.n]===v))return;S.G.dv={};if((S.G.dif==null?1:S.G.dif)===v)return;S.G.dif=v;addLog(`Difficulté du donjon : ${DIFS[v].nom} (tous les joueurs actifs sont d’accord).`)}
+// ================= mercenaires =================
+// un mercenaire occupe une place de joueur (pj.mc = place de son propriétaire). Il compte pour l'XP et la difficulté,
+// pas pour les votes ni pour la règle des 50 % aux portes. Il joue seul en combat et ne se déplace pas de lui-même hors combat.
+const isMerc=n=>!!(pjOf(n)&&pjOf(n).mc);
+const freeSlot=()=>S.G.pj.find(p=>!p.on&&!p.peer&&!p.mc&&!(S.G.ch[p.n-1]&&S.G.ch[p.n-1].ok));
+function hireMerc(n){const q=freeSlot();if(!q)return fail('Aucune place libre pour un mercenaire (8 places prises).');
+  const s=newSheet();s.po=0;s.bag=['epee_courte','arc_court'];s.pt=0;s.off={};S.G.ch[q.n-1]=s;q.mc=n;q.peer=null;q.tg=0;q.ctl=0;placeNear(q.n,pjOf(n));
+  addLog(`${pname(n)} engage un mercenaire (place PJ ${q.n}). Ouvre sa fiche en le touchant pour le créer.`)}
+function fireMerc(m){const q=pjOf(m),nm=pname(m);S.G.ch[m-1]=null;q.on=0;q.mc=0;delete PATH[m];
+  const c=S.G.cb;if(c){const j=c.ord.findIndex(x=>x[0]==='p'&&x[1]===m);if(j>=0){const cur=j===c.i;c.ord.splice(j,1);if(j<c.i||cur)c.i--;if(cur)advance()}}
+  addLog(`Le mercenaire ${nm} est congédié.`)}
+// le propriétaire se déconnecte : ses mercenaires passent aux ordres d'un autre PJ connecté
+function reassignMercs(n){const to=S.G.pj.find(q=>q.peer&&!q.mc&&q.n!==n);for(const q of S.G.pj)if(q.mc===n&&to){q.mc=to.n;addLog(`${pname(q.n)} passe aux ordres de ${pname(to.n)}.`)}}
+function giveTo(n,m,i){const s=sh(n),id=s.bag[i];if(pjOf(m).mc!==n)return fail('Ce n’est pas ton mercenaire.');if(!id)return;if(inCbt(pjOf(n)))return fail('Hors combat seulement.');
+  const t=sh(m);if(t.bag.length>=BAG)return fail('Le sac du mercenaire est plein.');s.bag.splice(i,1);t.bag.push(id);addLog(`${pname(n)} donne ${ITEMS[id].nom} à ${pname(m)}.`)}
+function takeBack(m,i){const o=pjOf(m).mc,t=sh(m),id=t.bag[i];if(!o||!id)return;if(inCbt(pjOf(m)))return fail('Hors combat seulement.');const s=sh(o);
+  if(s.bag.length>=BAG)return fail('Ton sac est plein.');t.bag.splice(i,1);s.bag.push(id);addLog(`${pname(o)} reprend ${ITEMS[id].nom} à ${pname(m)}.`)}
+// tour d'un mercenaire : potion sous le seuil de PV, soin d'un allié debout sous la moitié de ses PV, sinon combat comme les créatures
+async function aiMerc(e){const c=S.G.cb,n=e[1],s=sh(n);if(!c||!eAlive(e)){advance();return changed()}
+  INREQ=true;try{
+    if(s.pt>0&&s.pv<=s.pt&&c.bon){const i=s.bag.findIndex(id=>ITEMS[id].pv);if(i>=0)doAct(n,'use:'+i,null)}
+    if(s.sk.soin&&!(s.off||{}).soin&&s.pp>=ppCost('soin')&&c.act){const o=eObj(e);
+      const hurtAl=entsIn(c.f,c.rx,c.ry).filter(x=>eSide(x)==='pj'&&eAlive(x)).map(x=>({x,q:eSheet(x)})).filter(z=>z.q&&z.q.pv<derive(z.q).pvMax/2).sort((a,b)=>a.q.pv/derive(a.q).pvMax-b.q.pv/derive(b.q).pvMax);
+      if(hurtAl.length){const tx=hurtAl[0].x,tp=eObj(tx),tt=tx[0]==='p'?{k:'pj',n:tx[1]}:{k:'npc',id:tx[1]},rg=SKILLS.soin.rg||2;
+        if(cheb(tp,o)>rg){const pl=planTo(e,tp,c.pm,rg);INREQ=false;if(!await entMove(e,pl.steps,true)){if(S.G.cb===c){advance();changed()}return}INREQ=true}
+        if(S.G.cb===c&&options(n,tt).some(x=>x.v==='sk:soin')){doAct(n,'sk:soin',tt);INREQ=false;changed();await sleep(350);const ce=curEnt();if(S.G.cb===c&&ce&&same(ce,e)){advance();changed()}return}}}
+  }finally{INREQ=false}
+  return aiTurn(e)}
 const FOE_NAMES={h:['Bran','Torvin','Aldric','Merek','Osric','Garet','Fenn','Hugo','Corvin','Darius'],f:['Ysolde','Maëlle','Brina','Ilsa','Nessa','Orla','Sigrid','Tamsin','Edda','Runa']};
 function spawnFoePJ(lv,sp,f,rx,ry,x,y){const r=pickR(Object.keys(RACES)),sx=Math.random()<.5?'h':'f',img=pickR(PORTRAITS.filter(p=>p.r===r&&p.sx===sx)).id;
   const cc=autoCars(RACES[r].pc+2*(lv-1),sp,lv),c=CARS.map(k=>cc[k]);
@@ -628,6 +713,10 @@ function take(n,g){const p=pjOf(n),s=sh(n),res=isRes(p.f,p.rx,p.ry);if(inCbt(p)|
   else{s.bag.push(g.v);if(!res){const P=pendOf(p.f,p.rx,p.ry);(P.i[n]=P.i[n]||[]).push(g.v)}}
   addLog(`${pname(n)} ramasse ${gdName(g)}${!res&&g.k!=='key'?' (en attente)':''}.`)}
 // jeter un objet du sac : hors combat, il tombe aux pieds du personnage
+// réinitialiser une fiche (hors combat) : tout est effacé, le joueur garde sa place et recrée son personnage
+function resetSheet(n){const p=pjOf(n),s=S.G.ch[n-1];if(!s)return;if(inCbt(p))return fail('Hors combat seulement.');const nm=s.nm;
+  S.G.ch[n-1]=null;for(const k in S.G.pd){const P=S.G.pd[k];delete P.x[n];delete P.g[n];delete P.i[n]}
+  if(S.G.dlg&&S.G.dlg.pj===n)S.G.dlg=null;if(S.G.dv)delete S.G.dv[n];addLog(`La fiche de ${nm||'PJ '+n} est réinitialisée.`)}
 function dropItem(n,bi){const p=pjOf(n),s=sh(n),id=s.bag[bi];if(!id)return;if(inCbt(p))return fail('Hors combat seulement.');
   s.bag.splice(bi,1);const P=S.G.pd[rkey(p.f,p.rx,p.ry)];if(P&&P.i[n]){const j=P.i[n].indexOf(id);if(j>=0)P.i[n].splice(j,1)}
   dropAt(p.f,p.rx,p.ry,p.x,p.y,'it',id,1);addLog(`${pname(n)} jette ${ITEMS[id].nom}.`)}
@@ -650,17 +739,22 @@ let LASTPEERS=[];const GONE={};
 function sweepGone(){if(S.role!=='mj'||!S.G)return false;let d=false;const here=new Set(LASTPEERS.map(p=>p.peer));
   for(const pj of S.G.pj){if(!pj.peer||here.has(pj.peer)){delete GONE[pj.n];continue}GONE[pj.n]=GONE[pj.n]||Date.now();
     if(Date.now()-GONE[pj.n]>10000){addLog(`${pname(pj.n)} quitte la partie (joueur déconnecté). Sa fiche est conservée.`);pj.peer=null;pj.off=Date.now()-10000;delete GONE[pj.n];d=true;
-      const cur=isCur(pj.n);pj.on=0;delete PATH[pj.n];if(S.G.dlg&&S.G.dlg.pj===pj.n)S.G.dlg=null;if(S.G.ask&&(S.G.ask.a===pj.n||S.G.ask.b===pj.n))S.G.ask=null;
+      const cur=isCur(pj.n),cb=S.G.cb,j=cb?cb.ord.findIndex(x=>x[0]==='p'&&x[1]===pj.n):-1;if(j>=0){cb.ord.splice(j,1);if(j<cb.i||(cur&&j===cb.i))cb.i--}pj.on=0;delete PATH[pj.n];if(S.G.dlg&&S.G.dlg.pj===pj.n)S.G.dlg=null;if(S.G.ask&&(S.G.ask.a===pj.n||S.G.ask.b===pj.n))S.G.ask=null;
       if(S.G.vote){S.G.vote.yes=S.G.vote.yes.filter(x=>x!==pj.n);S.G.vote.no=S.G.vote.no.filter(x=>x!==pj.n)}
-      if(cur)advance()}}return d}
-setInterval(()=>{if(sweepGone())changed()},2000);
+      reassignMercs(pj.n);if(cur)advance()}}return d}
+setInterval(()=>{if(sweepGone()){changed();if(LASTPEERS.length)onPeersMJ({peers:LASTPEERS})}},2000);
 function onPeersMJ(ch){
   LASTPEERS=ch.peers;let dirty=sweepGone();
   for(const p of ch.peers){
     if(p.sameTab)continue;const pr=p.presence||{};if(pr.role!=='pj')continue;
-    const s=+pr.slot;if(!(s>=1&&s<=8))continue;const pj=pjOf(s);
-    if(pj.peer!==p.peer){if(pj.peer)continue;pj.peer=p.peer;delete pj.off;
-      if(!pj.on)placeNear(s,S.G.pj.find(q=>q.on&&q.n!==s)||pjOf(1));
+    const s=+pr.slot;if(!(s>=1&&s<=8))continue;const pj=pjOf(s);if(pj.mc)continue;
+    if(pj.peer!==p.peer){
+      if(pj.peer){const old=ch.peers.find(q=>q.peer===pj.peer),od=old&&old.presence&&old.presence.dev;
+        // le même appareil revient (ancienne connexion fantôme) : il reprend sa place tout de suite
+        const num=x=>+String(x).replace(/^c/,''),newer=!old||num(p.peer)>num(pj.peer);
+        if(!(pr.dev&&(pj.dev===pr.dev||od===pr.dev)&&newer))continue;delete GONE[s];addLog(`${pname(s)} se reconnecte.`);pj.peer=p.peer;pj.dev=pr.dev;dirty=true;continue}
+      pj.peer=p.peer;pj.dev=pr.dev||null;delete pj.off;
+      if(!pj.on){placeNear(s,S.G.pj.find(q=>q.on&&q.n!==s)||pjOf(1));const cb=S.G.cb;if(cb&&ON(pj,cb.f,cb.rx,cb.ry)&&!cb.ord.some(x=>x[0]==='p'&&x[1]===s))cb.ord.push(['p',s])}
       addLog(`Un joueur prend PJ ${s}.`);dirty=true}
     const rq=pr.req;if(rq&&typeof rq==='object'&&+rq.n>(SEEN[p.peer]||0)){SEEN[p.peer]=+rq.n;INREQ=true;REQERR=null;try{handleReq(s,rq)}finally{INREQ=false}S.G.ack[s]=[+rq.n,REQERR||''];dirty=true}
   }
@@ -668,7 +762,7 @@ function onPeersMJ(ch){
   if(dirty)changed();else render();
 }
 // champs ajoutés en V0.9 (valeurs par défaut si le salon n'a pas encore tout transmis)
-function fixG(st,old){for(const [k,v] of [['gd',[]],['pd',{}],['ws',{}],['sr',[]]])if(st[k]==null)st[k]=old&&old[k]!=null?old[k]:v;if(st.over===undefined)st.over=null;if(!st.gid)st.gid=0}
+function fixG(st,old){for(const [k,v] of [['gd',[]],['pd',{}],['ws',{}],['sr',[]],['dv',{}]])if(st[k]==null)st[k]=old&&old[k]!=null?old[k]:v;if(st.over===undefined)st.over=null;if(!st.gid)st.gid=0}
 // ================= sauvegarde =================
 const KEY='gb_mj_v6';
 function save(){if(S.role==='pj')return;try{localStorage.setItem(KEY,JSON.stringify({G:S.G,role:S.role,code:S.code}))}catch(e){}}
@@ -678,14 +772,18 @@ function say(n,t){t=String(t).replace(/[<>]/g,'').trim().slice(0,20);if(!t||!pjO
 // ---- vote de suppression d'une fiche (PJ absent) ----
 const connected=()=>S.G.pj.filter(p=>p.peer);
 const offFor=p=>p.peer?0:(p.off?Date.now()-p.off:1e9);
-const canPropose=n=>{const p=pjOf(n),s=S.G.ch[n-1];return !!(s&&s.ok&&!p.peer&&S.G.ch.every(c=>c&&c.ok)&&offFor(p)>=120000)};
-function proposeDelete(n,by){const p=pjOf(n),s=S.G.ch[n-1];if(!s||!s.ok||p.peer)return fail('Seule la fiche d’un personnage sans joueur connecté peut être supprimée.');
+const canPropose=n=>{const p=pjOf(n),s=S.G.ch[n-1];return !!(s&&s.ok&&!p.peer&&!p.mc&&S.G.ch.every(c=>c&&c.ok)&&offFor(p)>=120000)};
+function proposeFire(m,by){if(!isMerc(m))return;if(S.G.vote)return fail('Un vote est déjà en cours.');
+  if(!connected().length){fireMerc(m);return}
+  S.G.vote={n:m,k:'fire',yes:[],no:[]};addLog(`${by?pname(by):'Le DJ'} propose de congédier le mercenaire ${pname(m)} (il faut 50 % des joueurs connectés).`);if(by)castVote(by,true)}
+function proposeDelete(n,by){if(isMerc(n))return proposeFire(n,by);const p=pjOf(n),s=S.G.ch[n-1];if(!s||!s.ok||p.peer)return fail('Seule la fiche d’un personnage sans joueur connecté peut être supprimée.');
   if(!connected().length){S.G.ch[n-1]=null;p.on=0;addLog(`Fiche de ${s.nm} supprimée (aucun joueur connecté pour voter).`);return changed()}
   if(!canPropose(n))return fail('Vote possible seulement si les 8 places sont prises et que le joueur est absent depuis plus de 2 minutes.');
   if(S.G.vote)return fail('Un vote est déjà en cours.');
   S.G.vote={n,yes:[],no:[]};addLog(`${by?pname(by):'Le DJ'} propose de supprimer la fiche de ${s.nm} (il faut 50 % des joueurs connectés).`);if(by)castVote(by,true);changed()}
 function castVote(slot,ok){const v=S.G.vote;if(!v||!pjOf(slot).peer)return;v.yes=v.yes.filter(x=>x!==slot);v.no=v.no.filter(x=>x!==slot);(ok?v.yes:v.no).push(slot);
   const nb=connected().length;
+  if(v.k==='fire'){if(v.yes.length*2>=nb){S.G.vote=null;fireMerc(v.n)}else if(v.no.length*2>nb){addLog(`Vote rejeté : ${pname(v.n)} reste dans le groupe.`);S.G.vote=null}else addLog(`Vote : ${v.yes.length} pour, ${v.no.length} contre (sur ${nb} joueurs connectés).`);return}
   if(v.yes.length*2>=nb){const s=S.G.ch[v.n-1];S.G.ch[v.n-1]=null;pjOf(v.n).on=0;addLog(`Vote accepté (${v.yes.length}/${nb}) : la fiche de ${s?s.nm:'PJ '+v.n} est supprimée.`);S.G.vote=null}
   else if(v.no.length*2>nb){addLog(`Vote rejeté : la fiche de ${pname(v.n)} est conservée.`);S.G.vote=null}
   else addLog(`Vote : ${v.yes.length} pour, ${v.no.length} contre (sur ${nb} joueurs connectés).`)}
