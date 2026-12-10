@@ -674,7 +674,10 @@ function startCombat(f,rx,ry){
 }
 function endCombat(win){const c=S.G.cb;if(!c)return;const here=pjsIn(c.f,c.rx,c.ry);
   for(const e of entsIn(c.f,c.rx,c.ry)){const s=eSheet(e);if(s){delete s.bf.par;delete s.bf.bou;delete s.bf.ben}}
-  if(win)addLog(`Victoire !${objDone(c.f,c.rx,c.ry)?'':' L’XP reste en attente : terminez les objectifs de la salle.'}`);
+  if(win){addLog(`Victoire !${objDone(c.f,c.rx,c.ry)?'':' L’XP reste en attente : terminez les objectifs de la salle.'}`);
+    // fin du combat : les PJ, mercenaires et PNJ alliés à terre se relèvent avec 1 PV
+    const up=[];for(const e of entsIn(c.f,c.rx,c.ry)){if(e[0]==='m'||eSide(e)!=='pj')continue;const q=eSheet(e);if(q&&q.ok!==0&&q.ko){q.ko=0;q.pv=1;up.push(eName(e))}}
+    if(up.length)addLog(`${up.join(', ')} se relève${up.length>1?'nt':''} avec 1 PV.`)}
   else{addLog('Tout le groupe est à terre… Fin de partie.');S.G.over={fl:S.G.fl+1,at:Date.now()}}
   S.G.cb=null}
 function tickBuffs(s){for(const k of ['par','bou','ben'])if(s.bf[k]>0){s.bf[k]--;if(!s.bf[k])delete s.bf[k]}}
