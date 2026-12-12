@@ -1,4 +1,4 @@
-// Généré par build.py à partir de index.html : ne pas modifier à la main.
+// Généré par build.py à partir de jeu.html : ne pas modifier à la main.
 // ==== DÉBUT DU MOTEUR ====
 const {RW,RH,FW,FH,T,DIRS,OPP,DK,SX,SY,DOOR_TILES,STAIR_TILES,PILLARS6,LAYOUTS,RIDDLES,SEED_RE,cleanSeed,genDungeon,roomTiles,findPath,walk,mulberry32,seedNum,reach8}=GB;
 const TYPE_LABEL={key:'clef',pwd:'mot de passe',lever:'levier',riddle:'énigme',free:'libre',kill:'gardien à tuer'};
@@ -23,9 +23,16 @@ function addLog(s){S.G.log.push(String(s).slice(0,160));while(S.G.log.length>5)S
 function flash(s){note=s;noteT=Date.now();render();setTimeout(render,3200)}
 
 // ================= moteur (MJ, autorité) =================
+// salle de test : la salle d'arrivée de l'étage 2 devient une arène avec piliers et murets (escalier au centre pour revenir)
+function makeTestRoom(D){const o=D.floors[1].rooms.find(r=>r.x===D.floors[1].start.x&&r.y===D.floors[1].start.y),t=roomTiles(D,1,o).slice();
+  for(let y=1;y<RH-1;y++)for(let x=1;x<RW-1;x++){const v=t[y*RW+x];if(v!==T.UP&&v!==T.DOWN)t[y*RW+x]=T.FLOOR}
+  for(const [x,y] of [[6,4],[6,13],[25,4],[25,13],[11,8],[20,9]])t[y*RW+x]=T.PILLAR;
+  for(const [x0,x1,y] of [[9,12,3],[19,22,14]])for(let x=x0;x<=x1;x++)t[y*RW+x]=T.WALL;
+  for(const [x,y0,y1] of [[4,7,10],[27,7,10]])for(let y=y0;y<=y1;y++)t[y*RW+x]=T.WALL;
+  o.tiles=t;o.ok=true;o.items=[];o.guards=[];o.lever=null}
 function startGame(seed,role,auto){
   S.D=genDungeon(seed);const st=S.D.floors[0].start;
-  S.G={v:4,seed:S.D.seed,dj:S.dj,pj:SPAWN.map((p,i)=>({n:i+1,on:i===0?1:0,f:0,rx:st.x,ry:st.y,x:p[0],y:p[1],tg:0,ctl:0,peer:null,imm:0})),inv:{k:[],p:[]},op:[],tk:[],dlg:null,log:[],vis:[],res:[],ch:[null,null,null,null,null,null,null,null],mo:[],np:[],ack:{},say:{},sid:0,vote:null,mid:0,cb:null,ask:null,rest:{s:2,l:0,d:0},rev:[],fl:0,gd:[],gid:0,pd:{},ws:{},sr:[],over:null,auto:auto===false?0:1,dif:1,dv:{}};
+  S.G={v:5,seed:S.D.seed,dj:S.dj,cof:[],cofR:[],cofid:0,acid:{},pj:SPAWN.map((p,i)=>({n:i+1,on:i===0?1:0,f:0,rx:st.x,ry:st.y,x:p[0],y:p[1],tg:0,ctl:0,peer:null,imm:0})),inv:{k:[],p:[]},op:[],tk:[],dlg:null,log:[],vis:[],res:[],ch:[null,null,null,null,null,null,null,null],mo:[],np:[],ack:{},say:{},sid:0,vote:null,mid:0,cb:null,ask:null,rest:{s:2,l:0,d:0},rev:[],fl:0,gd:[],gid:0,pd:{},ws:{},sr:[],over:null,auto:auto===false?0:1,dif:2,dv:{}};
   VIS=S.D.floors.map(()=>new Set());RES=S.D.floors.map(()=>new Set());PATH={};markVis(pjOf(1));
   S.role=role;S.sel=1;S.follow=1;
   addLog('Le groupe descend l’escalier de pierre. Le Gouffre s’ouvre sous vos pieds.');
@@ -43,8 +50,9 @@ const tilesOf=p=>roomTiles(S.D,p.f,roomOf(p.f,p.rx,p.ry));
 function bodies(f,rx,ry,except,exMon,exNpc){const ex=[].concat(except||[]),B=new Set(),room=roomOf(f,rx,ry);
   for(const q of S.G.pj)if(!ex.includes(q.n)&&ON(q,f,rx,ry))B.add(q.y*RW+q.x);
   for(const g of room.guards)if(!opened(S.D.links[g.link]))B.add(g.y*RW+g.x);
+  for(const k of (S.G.cof||[]))if(k.f===f&&k.rx===rx&&k.ry===ry)B.add(k.y*RW+k.x);
   roomTiles(S.D,f,room);for(const id of room.items)if(S.D.items[id].type==='stele'){const q=room.itemPos[id];if(q)B.add(q[1]*RW+q[0])}
-  for(const m of S.G.mo)if(m.pv>0&&m.id!==exMon&&m.f===f&&m.rx===rx&&m.ry===ry)B.add(m.y*RW+m.x);
+  for(const m of S.G.mo)if(m.pv>0&&m.id!==exMon&&m.f===f&&m.rx===rx&&m.ry===ry)for(const [x,y] of cellsOf(m))B.add(y*RW+x);
   for(const q of S.G.np)if(q.id!==exNpc&&q.f===f&&q.rx===rx&&q.ry===ry)B.add(q.y*RW+q.x);
   if(isShopRoom(f,rx,ry))B.add(SHOP_POS[1]*RW+SHOP_POS[0]);
   if(isTavRoom(f,rx,ry))B.add(TAV_POS[1]*RW+TAV_POS[0]);
@@ -84,7 +92,7 @@ function tick(){
     const [x,y]=o.pts[0],B=bodies(p.f,p.rx,p.ry,n);
     if(B.has(y*RW+x)){const r=findPath(tilesOf(p),p.x,p.y,o.x,o.y,B);if(!r||!r.path.length)delete PATH[k];else o.pts=r.path;continue}
     if(!aooOnPJStep(n,x,y)){delete PATH[k];any=true;continue}
-    o.pts.shift();PREV[n]=[p.x,p.y];p.x=x;p.y=y;any=true;pickup(n);
+    o.pts.shift();PREV[n]=[p.x,p.y];p.x=x;p.y=y;any=true;pickup(n);acidHit(['p',n],x,y,'traverse');if(!eAlive(['p',n])){delete PATH[k];continue}
     if(!o.pts.length){delete PATH[k];arrive(n,o.intent)}}
   if(any)changed();
 }
@@ -120,6 +128,10 @@ function tryExit(n,o){
   const cells=o.door?DOOR_TILES[o.door]:STAIR_TILES,isOn=q=>cells.some(([x,y])=>x===q.x&&y===q.y);
   const vot=grp.filter(q=>!q.mc),on=vot.filter(isOn).length,need=Math.ceil(vot.length/2);
   if(on<need){addLog(`PJ ${n} attend ${o.door?'dans la porte':'sur l’escalier'} (${on}/${vot.length} — il en faut ${need}).`);return}
+  if(S.G.test){if(o.door)return addLog('Salle de test : seul l’escalier relie l’accueil et la salle de test.');
+    const a=S.D.floors[0].start,b=S.D.floors[1].start,toT=f===0,nf=toT?1:0,nx=toT?b.x:a.x,ny=toT?b.y:a.y,spots=freeCells(nf,nx,ny,STAIR_TILES);
+    for(const q of grp){delete PATH[q.n];const c=spots.shift()||[15,11];Object.assign(q,{f:nf,rx:nx,ry:ny,x:c[0],y:c[1]})}
+    markVis(p);return addLog(toT?'Le groupe entre dans la salle de test.':'Le groupe revient à l’accueil.')}
   if(o.stair==='up'&&f===0){addLog('La lumière du jour filtre là-haut… Pas question de remonter maintenant.');return}
   if(!gate(n,linkAt(f,rx,ry,o.door||o.stair)))return;
   let nf=f,nrx=rx,nry=ry,from;
@@ -134,7 +146,7 @@ function tryExit(n,o){
   if(o.stair)addLog(`${who} ${o.stair==='up'?'remonte':'descend'} à l’étage ${nf+1}.`+(o.stair==='down'?' L’air est plus froid.':''));
   else if(first)addLog(`${who} découvre : ${LAYOUTS[nr.layout][0]} (groupe ${gname(nr.g)}).`);
   if(o.stair==='down'&&nf>S.G.fl){S.G.fl=nf;const x=10*(nf+1);for(const q of S.G.pj)if(q.on)addXP(q.n,x);addLog(`Nouvel étage atteint : +${x} XP chacun.`)}
-  leaveRoom(f,rx,ry);spawnRoom(nf,nrx,nry,from);
+  leaveRoom(f,rx,ry);rollChests(nf,nrx,nry,from);spawnRoom(nf,nrx,nry,from);
   const c=S.G.cb;if(c&&c.f===nf&&c.rx===nrx&&c.ry===nry)for(const q of grp)if(!c.ord.some(e=>e[0]==='p'&&e[1]===q.n))c.ord.push(['p',q.n]);
   for(const q of grp)stealthCheck(q.n);
   if(isShopRoom(nf,nrx,nry)&&first)addLog(isShopRoom(nf,nrx,nry)==='wander'?'Un marchand ambulant a posé son sac ici.':'Un marchand a installé son étal ici.');
@@ -152,13 +164,17 @@ function dlgAct(a,w){
 // ---- cibles ----
 function targetPos(p,t){const room=roomOf(p.f,p.rx,p.ry);roomTiles(S.D,p.f,room);
   if(t.k==='pj'){const q=pjOf(t.n|0);return q&&ON(q,p.f,p.rx,p.ry)?[q.x,q.y]:null}
-  if(t.k==='mon'){const m=monById(t.id|0);return m&&m.pv>0&&m.f===p.f&&m.rx===p.rx&&m.ry===p.ry?[m.x,m.y]:null}
+  if(t.k==='mon'){const m=monById(t.id|0);if(!(m&&m.pv>0&&m.f===p.f&&m.rx===p.rx&&m.ry===p.ry))return null;if(!m.sz||m.sz<2)return [m.x,m.y];
+    // grande créature : la case la plus proche du PJ
+    return cellsOf(m).sort((a,b)=>Math.max(Math.abs(a[0]-p.x),Math.abs(a[1]-p.y))-Math.max(Math.abs(b[0]-p.x),Math.abs(b[1]-p.y)))[0]}
   if(t.k==='npc'){const q=npcById(t.id|0);return q&&q.f===p.f&&q.rx===p.rx&&q.ry===p.ry?[q.x,q.y]:null}
   if(t.k==='stele')return room.items.includes(t.id)?room.itemPos[t.id]:null;
   if(t.k==='pillar')return t.x>=0&&t.y>=0&&t.x<RW&&t.y<RH&&tilesOf(p)[t.y*RW+t.x]===T.PILLAR?[t.x,t.y]:null;
   if(t.k==='guard'){const g=room.guards.find(g=>g.link===t.l&&!opened(S.D.links[g.link]));return g?[g.x,g.y]:null}
   if(t.k==='shop')return isShopRoom(p.f,p.rx,p.ry)?SHOP_POS:null;
   if(t.k==='tav')return isTavRoom(p.f,p.rx,p.ry)?TAV_POS:null;
+  if(t.k==='cof'){const k=(S.G.cof||[]).find(q=>q.id===t.id);return k&&k.f===p.f&&k.rx===p.rx&&k.ry===p.ry?[k.x,k.y]:null}
+  if(t.k==='cell'){const v=t.x>=0&&t.y>=0&&t.x<RW&&t.y<RH?tilesOf(p)[t.y*RW+t.x]:-1;return v===T.FLOOR||v===T.RUBBLE||v===T.WATER?[t.x,t.y]:null}
   if(t.k==='gd'){const g=S.G.gd.find(q=>q.id===t.id);return g&&g.f===p.f&&g.rx===p.rx&&g.ry===p.ry?[g.x,g.y]:null}
   return null}
 function canStand(p,x,y,ex){if(x<1||y<1||x>=RW-1||y>=RH-1)return false;return tilesOf(p)[y*RW+x]===T.FLOOR&&!bodies(p.f,p.rx,p.ry,ex).has(y*RW+x)}
@@ -202,12 +218,12 @@ function handleReq(n,rq){
 }
 
 // ================= personnages, PNJ, shop, combat (MJ, autorité) =================
-const {NATURES,SPECS,autoCars,naturesAt,wanderStock,PORTRAITS,ATTITUDES,carCap,CARS,CAR_NAME,RACES,ITEMS,SHOP_BASE,BAG,SKILLS,ppCost,MONSTERS,monStats,defaultMonLevel,newSheet,car,meets,derive,xpNext,die}=GR;
+const {fpVs,refPJ,raceGain,raceTotal,RANK_LV,RANK_COST,skMax,skVal,skReq,skLv,rankProblem,OLD_ITEMS,NATURES,SPECS,autoCars,naturesAt,wanderStock,PORTRAITS,ATTITUDES,carCap,CARS,CAR_NAME,RACES,ITEMS,SHOP_BASE,BAG,SKILLS,ppCost,MONSTERS,monStats,defaultMonLevel,newSheet,car,meets,derive,xpNext,die,BASE_ITEMS,rollLoot,EQ_SLOTS,eqItems,eqFx,carBase,skAll,SPAWN_GROUPS,SPAWN_TABLE}=GR;
 const SHOP_POS=[13,6],TAV_POS=[18,8];
 // portraits de PJ pour les PNJ de service (marchands, tavernier), tirés de la graine
 const npcImg=(f,rx,ry,k)=>PORTRAITS[(seedNum(S.D.seed+'/'+k+'/'+f+'/'+rx+'/'+ry))%PORTRAITS.length].id;
 // salle du tavernier : salle d'arrivée de chaque étage
-const isTavRoom=(f,rx,ry)=>{const s=S.D.floors[f].start;return s.x===rx&&s.y===ry};
+const isTavRoom=(f,rx,ry)=>{if(S.G&&S.G.test&&f>0)return false;const s=S.D.floors[f].start;return s.x===rx&&s.y===ry};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const sh=n=>{const a=S.G.ch;if(!a[n-1])a[n-1]=newSheet();return a[n-1]};
 // marchand de la salle d'entrée (étage 1, stock de base sans limite) et marchand errant (un par étage, stock limité)
@@ -221,12 +237,24 @@ const isAuto=()=>!S.G||S.G.auto!==0;
 // une clef est posée au sol sauf si le DJ automatique la confie à une créature
 const keyOnFloor=(f,rx,ry)=>!isAuto()||safeRoom(f,rx,ry);
 const safeRoom=(f,rx,ry)=>{const s=S.D.floors[f].start;return (s.x===rx&&s.y===ry)||isShopRoom(f,rx,ry)==='wander'};
-const cheb=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
+// distance entre deux blocs (une créature de 2 × 2 cases a sz = 2, sa case de référence est en haut à gauche)
+const bdx=(a,b)=>{const as=a.sz||1,bs=b.sz||1;return [Math.max(0,a.x-(b.x+bs-1),b.x-(a.x+as-1)),Math.max(0,a.y-(b.y+bs-1),b.y-(a.y+as-1))]};
+const cheb=(a,b)=>{if(!a.sz&&!b.sz)return Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));const [dx,dy]=bdx(a,b);return Math.max(dx,dy)};
+// portée : comptée comme un déplacement (1 par case, 1,5 en diagonale) ; les 8 cases voisines restent au contact
+const rdist=(a,b)=>{const [dx,dy]=(a.sz||b.sz)?bdx(a,b):[Math.abs(a.x-b.x),Math.abs(a.y-b.y)];return Math.max(dx,dy)+Math.min(dx,dy)/2};
+const cellsOf=o=>{const z=o.sz||1,out=[];for(let j=0;j<z;j++)for(let i=0;i<z;i++)out.push([o.x+i,o.y+j]);return out};
+const inRg=(a,b,rg)=>cheb(a,b)<=1||rdist(a,b)<=rg;
 const monById=id=>S.G.mo.find(m=>m.id===id);
 const npcById=id=>S.G.np.find(q=>q.id===id);
 const pname=n=>{const s=S.G.ch[n-1];return s&&s.ok?s.nm:`PJ ${n}`};
 const mname=m=>MONSTERS[m.t].nom+(m.lv>MONSTERS[m.t].lv?' niv. '+m.lv:'');
-const price=(n,id)=>{const p=ITEMS[id].prix;return sh(n).sk.negociation?Math.ceil(p*0.9):p};
+const price=(n,id)=>{const p=ITEMS[id].prix,r=skR(sh(n),'negociation');return r?Math.ceil(p*(100-skVal('negociation','disc',r))/100):p};
+const resale=(n,id)=>{const r=skR(sh(n),'negociation');return Math.floor(ITEMS[id].prix*(r?skVal('negociation','resale',r):50)/100)};
+const skR=(s,id)=>skAll(s)[id]|0;
+// la compétence vient de l'objet quand son rang dépasse celui du personnage : gratuite, une fois par repos
+const skObj=(s,id)=>{const o=s.eq?eqFx(s).skill[id]|0:0;return o>(s.sk[id]|0)};
+const skPP=(s,id)=>skObj(s,id)?0:ppCost(id,skR(s,id));
+const usesLeft=(s,id)=>{const K=SKILLS[id];if(!K)return 0;if(skObj(s,id))return 1-((s.use||{})['o:'+id]||0);if(!K.uses)return 99;return skVal(id,'uses',skR(s,id))-((s.use||{})[id]||0)};
 let REQERR=null,INREQ=false;
 function fail(msg){if(INREQ)REQERR=msg;flash(msg);return false}
 
@@ -238,8 +266,16 @@ const eSide=e=>e[0]==='p'?'pj':e[0]==='m'?'foe':({allie:'pj',ennemi:'foe'}[(npcB
 function eAlive(e){const o=eObj(e);if(!o)return false;if(e[0]==='m')return o.pv>0;if(e[0]==='p'&&!o.on)return false;return !eSheet(e).ko}
 const eActive=e=>eAlive(e)&&!(eObj(e).calm>0);
 const eHidden=e=>{const s=eSheet(e);return !!(s&&s.bf&&s.bf.hid)};
-const eDef=e=>{const s=eSheet(e);return s?derive(s).def:monStats(eObj(e).t,eObj(e).lv).def};
+// discrétion : un observateur dont DEX + SAG est inférieur au score ne peut pas viser le personnage caché
+const obsScore=e=>{const s=eSheet(e);if(s)return car(s,'dex')+car(s,'sag');const ms=monStats(eObj(e).t,eObj(e).lv);return ms.D+1};
+const hiddenFrom=(x,obs)=>{const s=eSheet(x);return !!(s&&s.bf&&s.bf.hid&&obsScore(obs)<s.bf.hid)};
+const eDef=e=>{const s=eSheet(e);if(!s){const o=eObj(e);return monStats(o.t,o.lv).def+(o.bou?o.bou.v:0)}let d=derive(s).def;
+  // Maîtrise du bouclier R5 : +1 en Défense pour un allié au contact
+  const o=eObj(e);if(o&&eSide(e)==='pj')for(const x of entsIn(o.f,o.rx,o.ry)){if(same(x,e)||eSide(x)!=='pj')continue;const q=eSheet(x);
+    if(q&&skR(q,'maitrise_bouclier')>=5&&q.eq.m2&&ITEMS[q.eq.m2]&&ITEMS[q.eq.m2].cat==='bouclier'&&cheb(eObj(x),o)===1){d++;break}}return d};
 const eRg=e=>{const s=eSheet(e);return s?derive(s).rg:(MONSTERS[eObj(e).t].rg||1)};
+// tir au contact avec désavantage : arcs et arbalète (pas les armes de jet ni la lance)
+const eShoots=e=>{const s=eSheet(e);if(!s)return (MONSTERS[eObj(e).t].rg||1)>1;const d=derive(s);return d.rg>1&&!d.jet&&!d.reach};
 const eIn=(e,f,rx,ry)=>{const o=eObj(e);return !!o&&o.f===f&&o.rx===rx&&o.ry===ry};
 function entsIn(f,rx,ry){const out=[];
   for(const p of S.G.pj)if(ON(p,f,rx,ry))out.push(['p',p.n]);
@@ -249,7 +285,7 @@ function entsIn(f,rx,ry){const out=[];
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 // adversaires : les ennemis visent les PJ et alliés (un neutre seulement s'il est désigné comme cible), les alliés visent les ennemis
 function opponents(e,list){const sd=eSide(e);
-  return list.filter(x=>{if(same(x,e)||!eAlive(x)||eHidden(x))return false;const s2=eSide(x);
+  return list.filter(x=>{if(same(x,e)||!eAlive(x)||hiddenFrom(x,e))return false;const s2=eSide(x);
     if(sd==='foe')return s2==='pj'||(s2==='neutre'&&eObj(x).tg);if(sd==='pj')return s2==='foe';return false})}
 const hostileHere=(f,rx,ry)=>entsIn(f,rx,ry).some(e=>eSide(e)==='foe'&&eActive(e));
 const pjsIn=(f,rx,ry)=>S.G.pj.filter(p=>ON(p,f,rx,ry));
@@ -263,7 +299,7 @@ const isCur=n=>{const e=curEnt();return !!e&&e[0]==='p'&&e[1]===n};
 
 // ---- XP ----
 function addXP(n,x){const s=sh(n);if(!s.ok)return;s.xp+=x;s.tx=(s.tx||0)+x;
-  while(s.xp>=xpNext(s.lv)){s.xp-=xpNext(s.lv);s.lv++;s.pc+=2;if(!(RACES[s.r]&&RACES[s.r].noSkLv2&&s.lv===2))s.pk+=1;s.pv+=2;
+  while(s.xp>=xpNext(s.lv)){s.xp-=xpNext(s.lv);s.lv++;{const g=raceGain(s.r,s.lv);s.pc+=g[0];s.pk+=g[1]}s.pv+=2;
     addLog(`${pname(n)} passe au niveau ${s.lv} ! Points à répartir hors combat.`)}}
 function onOpen(L){if(S.G.op.includes(L.id))return;S.G.op.push(L.id);
   const x=5*(L.f+1);for(const p of S.G.pj)if(p.on)addXP(p.n,x);
@@ -282,14 +318,19 @@ function allocProblems(s,d){if(!Array.isArray(d)||d.length!==5||d.some(v=>!Numbe
 function allocCar(s,d,who){const pb=allocProblems(s,d);if(pb)return fail('Points refusés : '+pb+'.');
   const before=derive(s);for(let i=0;i<5;i++)s.c[i]+=d[i];s.pc-=d.reduce((a,b)=>a+b,0);const after=derive(s);
   s.pv+=after.pvMax-before.pvMax;s.pp+=after.ppMax-before.ppMax;if(who)addLog(`${who} fixe ses caractéristiques.`);return true}
-function skillProblems(s,ids){if(!Array.isArray(ids)||!ids.length)return 'aucune compétence choisie';if(ids.length>s.pk)return `seulement ${s.pk} point(s) de compétence`;
-  for(const id of ids){const K=SKILLS[id];if(!K)return 'compétence inconnue';if(s.sk[id])return K.nom+' déjà connue';if(!meets(s,K.req))return K.nom+' : prérequis non atteints'}
-  if(new Set(ids).size!==ids.length)return 'doublon';return ''}
+// ids : une entrée par rang gagné (une compétence peut apparaître plusieurs fois). Coût d'un rang : 1, 2, 2, 3, 3 points.
+function skillPlan(s,ids){const sk={...s.sk};let cost=0;
+  for(const id of ids){const K=SKILLS[id];if(!K)return {err:'compétence inconnue'};const r=(sk[id]|0)+1,pb=rankProblem(s,id,r);if(pb)return {err:pb};cost+=RANK_COST[r-1];sk[id]=r}
+  return {cost,sk}}
+function skillProblems(s,ids){if(!Array.isArray(ids)||!ids.length)return 'aucune compétence choisie';const pl=skillPlan(s,ids);if(pl.err)return pl.err;
+  if(pl.cost>s.pk)return `il faut ${pl.cost} point(s), tu en as ${s.pk}`;return ''}
 function learnSkills(s,ids,who){const pb=skillProblems(s,ids);if(pb)return fail('Compétences refusées : '+pb+'.');
-  for(const id of ids){s.sk[id]=1;s.pk--;if(id==='robustesse')s.pv+=5}if(who)addLog(`${who} apprend : ${ids.map(i=>SKILLS[i].nom).join(', ')}.`);return true}
-const slotOf=id=>{const it=ITEMS[id];return it.slot==='main'?'m1':it.slot==='bouclier'?'m2':it.slot==='armure'?'ar':null};
+  const before=derive(s),pl=skillPlan(s,ids);s.sk=pl.sk;s.pk-=pl.cost;const after=derive(s);s.pv+=Math.max(0,after.pvMax-before.pvMax);
+  if(who)addLog(`${who} progresse : ${[...new Set(ids)].map(i=>SKILLS[i].nom+' rang '+s.sk[i]).join(', ')}.`);return true}
+const SLOT_OF={main:'m1',bouclier:'m2',armure:'ar',casque:'ca',bottes:'bo',amulette:'am',anneau:'a1'};
+const slotOf=(id,s)=>{const it=ITEMS[id];const sl=it&&SLOT_OF[it.slot];if(sl==='a1'&&s&&s.eq.a1&&!s.eq.a2)return 'a2';return sl||null};
 function equip(n,bi){const s=sh(n),id=s.bag[bi],it=ITEMS[id];if(!it)return;if(inCbt(pjOf(n)))return fail('Pas de changement d’équipement en combat.');
-  const sl=slotOf(id);if(!sl)return;if(!meets(s,it.req))return fail(`${pname(n)} n’a pas les caractéristiques pour ${it.nom}.`);
+  const sl=slotOf(id,s);if(!sl)return;if(!meets(s,it.req))return fail(`${pname(n)} n’a pas les caractéristiques pour ${it.nom}.`);
   s.bag.splice(bi,1);const back=[];if(s.eq[sl])back.push(s.eq[sl]);
   if(it.h2&&s.eq.m2)back.push(s.eq.m2),delete s.eq.m2;
   if(sl==='m2'&&s.eq.m1&&ITEMS[s.eq.m1].h2)back.push(s.eq.m1),delete s.eq.m1;
@@ -302,11 +343,11 @@ function useItem(n,bi){const s=sh(n),id=s.bag[bi],it=ITEMS[id],p=pjOf(n);if(!it|
   const d=derive(s);s.bag.splice(bi,1);
   if(it.pv){s.pv=Math.min(d.pvMax,s.pv+it.pv);addLog(`${pname(n)} boit une potion de soin (+${it.pv} PV).`)}
   if(it.pp){s.pp=Math.min(d.ppMax,s.pp+it.pp);addLog(`${pname(n)} boit une potion d’énergie (+${it.pp} PP).`)}
-  if(it.resu){s.pv=Math.max(s.pv,Math.ceil(d.pvMax*it.resu));addLog(`${pname(n)} boit ${it.nom.toLowerCase()} (PV ${s.pv}/${d.pvMax}).`)}}
+}
 // donner une potion à un personnage à terre (au contact ; action bonus en combat)
 function giveItem(n,bi,E2){const s=sh(n),id=s.bag[bi],it=ITEMS[id],qs=eSheet(E2);if(!it||!qs||!qs.ko)return fail('Personne à relever.');
   if(inCbt(pjOf(n))){if(!isCur(n))return fail('Ce n’est pas ton tour.');if(!S.G.cb.bon)return fail('Action bonus déjà utilisée.');S.G.cb.bon=0}
-  const d=derive(qs);s.bag.splice(bi,1);qs.ko=0;qs.pv=it.resu?Math.ceil(d.pvMax*it.resu):Math.min(d.pvMax,it.pv||1);
+  if(!it.pv)return fail('Seule une potion de soin relève un allié.');const d=derive(qs);s.bag.splice(bi,1);qs.ko=0;qs.pv=Math.min(d.pvMax,it.pv);
   addLog(`${pname(n)} fait boire ${it.nom.toLowerCase()} à ${eName(E2)}, qui se relève (PV ${qs.pv}/${d.pvMax}).`)}
 
 // ---- repos ----
@@ -314,7 +355,7 @@ function restBlock(){if(S.G.cb)return 'impossible en combat';for(const p of S.G.
 function rest(kind){const why=restBlock();if(why)return fail('Repos '+why+'.');const R=S.G.rest;
   if(kind==='s'&&R.s<1)return fail('Plus de repos courts : il faut un repos long.');
   const all=[...S.G.pj.filter(p=>p.on).map(p=>sh(p.n)),...S.G.np.filter(q=>q.att==='allie').map(q=>q.s)];
-  for(const s of all){if(!s.ok)continue;const d=derive(s);
+  for(const s of all){if(!s.ok)continue;s.use={};const d=derive(s);
     if(kind==='s'){s.pv=Math.min(d.pvMax,s.pv+Math.ceil(d.pvMax/2));s.pp=Math.min(d.ppMax,s.pp+Math.ceil(d.ppMax/2))}else{s.pv=d.pvMax;s.pp=d.ppMax}
     if(s.pv>0)s.ko=0}
   if(kind==='s'){R.s--;addLog(`Repos court : +50 % PV et PP. Repos courts restants : ${R.s}.`)}
@@ -327,36 +368,53 @@ function buy(n,id){const d=S.G.dlg,s=sh(n);if(!d||!d.shop||d.pj!==n||!ITEMS[id])
   if(st?!(st[id]>0):!SHOP_BASE.includes(id))return fail('Plus en stock.');const pr=price(n,id);
   if(s.po<pr)return fail('Pas assez d’or.');if(s.bag.length>=BAG)return fail('Sac plein.');
   s.po-=pr;s.bag.push(id);if(st){st[id]--;if(!st[id])delete st[id]}addLog(`${pname(n)} achète ${ITEMS[id].nom} (${pr} po).`);
-  const sl=slotOf(id);if(sl&&!s.eq[sl]&&meets(s,ITEMS[id].req)&&!(sl==='m2'&&s.eq.m1&&ITEMS[s.eq.m1].h2)&&!(ITEMS[id].h2&&s.eq.m2))equip(n,s.bag.length-1)}
+  const sl=slotOf(id,s);if(sl&&!s.eq[sl]&&meets(s,ITEMS[id].req)&&!(sl==='m2'&&s.eq.m1&&ITEMS[s.eq.m1].h2)&&!(ITEMS[id].h2&&s.eq.m2))equip(n,s.bag.length-1)}
 function sell(n,from,key){const d=S.G.dlg,s=sh(n);if(!d||!d.shop||d.pj!==n)return;let id;
   if(from==='bag'){id=s.bag[key|0];if(!id)return;s.bag.splice(key|0,1)}else{id=s.eq[key];if(!id)return;delete s.eq[key];clampRes(s)}
-  const g=Math.floor(ITEMS[id].prix/2);s.po+=g;addLog(`${pname(n)} vend ${ITEMS[id].nom} (${g} po).`)}
+  const g=resale(n,id);s.po+=g;addLog(`${pname(n)} vend ${ITEMS[id].nom} (${g} po).`)}
 
 // ---- portée et ligne de vue ----
 function los(t,x0,y0,x1,y1){let dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1,e=dx+dy,x=x0,y=y0;
   while(!(x===x1&&y===y1)){const e2=2*e;if(e2>=dy){e+=dy;x+=sx}if(e2<=dx){e+=dx;y+=sy}if(x===x1&&y===y1)break;const v=t[y*RW+x];if(v===T.WALL||v===T.PILLAR)return false}return true}
-const inRange=(p,pos,rg)=>{const d=cheb(p,{x:pos[0],y:pos[1]});return d<=rg&&(d<=1||los(tilesOf(p),p.x,p.y,pos[0],pos[1]))};
+const inRange=(p,pos,rg)=>{const q={x:pos[0],y:pos[1]},d=cheb(p,q);return inRg(p,q,rg)&&(d<=1||los(tilesOf(p),p.x,p.y,pos[0],pos[1]))};
 
 // ---- attaque générique ----
 function attack(A,B,o={}){
-  const sA=eSheet(A),sB=eSheet(B),oB=eObj(B);let hit,nd,dB;
-  if(sA){const d=derive(sA);hit=d.hit+(o.hit||0)+(o.useInt?d.I-d.D:0);nd=o.dice||d.d;dB=o.useInt?Math.floor(d.I/2)+d.intB:d.dmgB;if(sA.bf.hid)delete sA.bf.hid}
-  else{const ms=monStats(eObj(A).t,eObj(A).lv);hit=ms.hit;nd=ms.d;dB=ms.db}
-  if(o.auto&&oB&&oB.calm>0){oB.calm=0;addLog(`${eName(B)} se réveille.`)}
-  const calmed=oB&&oB.calm>0,shotInMelee=!o.spell&&!o.aoo&&eRg(A)>1&&meleeFoes(A).length>0;let r=die(20);
-  if(calmed&&!shotInMelee){const r2=die(20);r=Math.max(r,r2);addLog(`${eName(B)}, surpris dans sa torpeur, se réveille (avantage : ${r}).`)}
-  else if(shotInMelee&&!calmed){const r2=die(20);r=Math.min(r,r2);addLog(`${eName(A)} tire au contact d’un ennemi (désavantage : ${r}).`)}
-  if(calmed)oB.calm=0;
-  const crit=!o.spell&&r===20,pen=sB&&sB.bf.par?3:0,def=eDef(B),tag=o.aoo?' (opportunité)':'';
-  if(!o.auto&&!o.spell&&!crit&&r+hit-pen<def){addLog(`${eName(A)}${tag} rate ${eName(B)} (${r}+${hit-pen} contre ${def}).`);return}
-  let dmg=o.flat!=null?o.flat:die(nd)+(crit?die(nd):0)+dB;dmg=Math.max(1,dmg+(o.extra||0));
-  addLog(`${eName(A)}${tag} ${o.verb||'frappe'} ${eName(B)}${crit?' — CRITIQUE':''} : ${dmg} dégâts.`);
-  hurt(B,dmg,A);
+  const sA=eSheet(A),sB=eSheet(B),oB=eObj(B),c=S.G.cb;let hit,nd,dB;const hidA=sA&&sA.bf.hid?(sA.bf.hidR||1):0,dA=sA?derive(sA):null;
+  if(dA&&dA.reload&&!o.spell&&o.flat==null)sA.unl=1;
+  if(sA){const d=derive(sA);hit=d.hit+(o.hit||0)+(o.useInt?d.I-d.D:0);nd=o.dice||d.d;dB=o.useInt?Math.floor(d.I/2)+d.intB:d.dmgB;
 }
-function hurt(B,dmg,A){const oB=eObj(B);
+  else{const ms=monStats(eObj(A).t,eObj(A).lv),oA=eObj(A);hit=ms.hit+(o.hit||0)+(oA.ben?oA.ben.h:0);nd=ms.d;dB=(o.dbx!=null?o.dbx:ms.db)+(oA.ben?oA.ben.d:0)+(ms.rage&&oA.pv<oA.mx/2&&!o.spell?2:0)}
+  if(c&&c.chgD&&same(curEnt()||[],A)&&!o.aoo&&!o.spell){o.extra=(o.extra||0)+c.chgD;c.chgD=0}
+  // Esquive R5 : la 10e attaque à l'arme reçue est esquivée
+  const hB=sB||oB;if(!o.spell&&eSk(B,'esquive')>=5){hB.esq=(hB.esq||0)+1;if(hB.esq>=10){hB.esq=0;addLog(`${eName(B)} esquive l’attaque de ${eName(A)} !`);if(hidA&&sA)delete sA.bf.hid;return}}
+  if(o.spell&&sB){const k=derive(sB).defl;for(let i=0;i<k;i++)if(die(10)>=10){addLog(`La déflexion magique de ${eName(B)} détourne le sort de ${eName(A)} !`);return}}
+  if(o.auto&&oB&&oB.calm>0){oB.calm=0;addLog(`${eName(B)} se réveille.`)}
+  const calmed=oB&&oB.calm>0,shotInMelee=!o.spell&&!o.aoo&&eShoots(A)&&meleeFoes(A).length>0;
+  let adv=(calmed?1:0)+(hidA>=3&&!o.spell?1:0),dis=(shotInMelee?1:0)+(o.aoo&&eSk(B,'esquive')>=3?1:0);let r=die(20);
+  if(adv>dis){const r2=die(20);r=Math.max(r,r2);addLog(calmed?`${eName(B)}, surpris dans sa torpeur, se réveille (avantage : ${r}).`:`${eName(A)} frappe depuis l’ombre (avantage : ${r}).`)}
+  else if(dis>adv){const r2=die(20);r=Math.min(r,r2);addLog(shotInMelee?`${eName(A)} tire au contact d’un ennemi (désavantage : ${r}).`:`${eName(B)} esquive à demi (désavantage : ${r}).`)}
+  if(calmed)oB.calm=0;
+  const crit=!o.spell&&(r===20||(o.crit19&&r>=19)),pen=sB&&sB.bf.par?(sB.bf.parV||3):(!sB&&oB&&oB.par?oB.par.v:0),def=eDef(B),tag=o.aoo?' (opportunité)':'';
+  if(!o.auto&&!o.spell&&!crit&&r+hit-pen<def){addLog(`${eName(A)}${tag} rate ${eName(B)} (${r}+${hit-pen} contre ${def}).`);
+    if(hidA&&sA)delete sA.bf.hid;
+    // arme « implacable » : dégâts assurés même quand l'attaque rate
+    if(dA&&dA.sure&&!o.spell&&o.flat==null){const sd=dA.sure===1?1:Math.max(1,Math.floor((die(nd)+dB+(o.extra||0))/2));addLog(`L’arme de ${eName(A)} inflige quand même ${sd} dégât(s) magique(s).`);hurt(B,sd,A)}
+    // Parade R5 : riposte gratuite (une par tour) contre un ennemi au contact qui rate
+    if(sB&&sB.bf.par&&(sB.bf.parR|0)>=5&&!o.rip&&!o.aoo&&c&&sB.bf.ripRd!==c.rd&&!sB.ko&&cheb(eObj(A),oB)===1){sB.bf.ripRd=c.rd;attack(B,A,{rip:1,verb:'riposte contre'})}
+    return}
+  let dmg=o.flat!=null?o.flat:(o.roll?o.roll()+(crit?o.roll():0):die(nd)+(crit?die(nd):0))+dB;if(dA&&dA.reach&&o.flat==null&&!o.spell&&cheb(eObj(A),oB)>1)dmg-=2;dmg=Math.max(1,dmg+(o.extra||0));
+  addLog(`${eName(A)}${tag} ${o.verb||'frappe'} ${eName(B)}${crit?' — CRITIQUE':''} : ${dmg} dégâts.`);if((o.fire||o.acid)&&oB)oB.burnt=1;
+  hurt(B,dmg,A);
+  // discrétion : l'attaque fait sortir de la cachette, sauf au rang 5 si la cible est tuée
+  if(hidA&&sA&&!(hidA>=5&&!eAlive(B)))delete sA.bf.hid;
+}
+function hurt(B,dmg,A){const oB=eObj(B),cb=S.G.cb;
+  if(cb&&A&&eSide(A)==='pj'){cb.dt=cb.dt||{};const kb=B.join(''),ka=A.join('');cb.dt[kb]=cb.dt[kb]||{};cb.dt[kb][ka]=(cb.dt[kb][ka]||0)+dmg;cb.dm=cb.dm||{};cb.dm[A.join('')]=(cb.dm[A.join('')]||0)+dmg;if(B[0]==='m'){cb.hb=cb.hb||{};const k=B.join('');cb.hb[k]=cb.hb[k]||[];if(!cb.hb[k].includes(A.join('')))cb.hb[k].push(A.join(''))}}
   if(B[0]==='m'){oB.pv-=dmg;if(oB.pv<=0){addLog(`${mname(oB)} est vaincu !`);const ms=monStats(oB.t,oB.lv);
-      shareXP(oB.f,oB.rx,oB.ry,ms.xp,mname(oB));lootOf(oB,oB.lv)}return}
-  const s=eSheet(B);s.pv=Math.max(0,s.pv-dmg);
+      shareXP(oB.f,oB.rx,oB.ry,ms.xp,mname(oB));lootOf(oB,oB.lv);if(isMimic(B)){const it=rollLoot(oB.f+1,null,2,1);dropAt(oB.f,oB.rx,oB.ry,oB.x,oB.y,'it',it);addLog(`La mimique recrache ${ITEMS[it].nom} !`)}}return}
+  const s=eSheet(B);const red=derive(s).red;if(red&&A){dmg=Math.max(0,dmg-red);if(!dmg){addLog(`${eName(B)} encaisse sans broncher.`);return}}
+  s.pv=Math.max(0,s.pv-dmg);if(s.bf.hid)delete s.bf.hid;
   if(B[0]==='n'&&oB.att==='neutre'&&A&&eSide(A)==='pj'){oB.att='ennemi';addLog(`${s.nm} devient hostile !`)}
   if(s.pv<=0&&!s.ko){s.ko=1;addLog(`${eName(B)} est à terre !`);if(B[0]==='p'){S.G.rest.d++;delete PATH[B[1]]}
     if(B[0]==='n'&&oB.att==='ennemi'){shareXP(oB.f,oB.rx,oB.ry,10*s.lv,s.nm);lootOf(oB,s.lv)}}}
@@ -365,7 +423,7 @@ function hurt(B,dmg,A){const oB=eObj(B);
 // un tireur qui commence son tour au contact d'un ennemi garde le désavantage tout le tour, même s'il s'éloigne
 const startedInMelee=X=>{const c=S.G.cb,e=c&&c.ord[c.i];return !!(c&&c.mel&&e&&same(e,X))};
 const meleeFoes=X=>{const o=eObj(X);if(!o)return [];return opponents(X,entsIn(o.f,o.rx,o.ry)).filter(Y=>eActive(Y)&&cheb(eObj(Y),o)===1)};
-function aooFor(X,nx,ny,dis){const c=S.G.cb,o=eObj(X);if(!c||!inCbt(o)||dis)return true;
+function aooFor(X,nx,ny,dis){const c=S.G.cb,o=eObj(X);if(!c||!inCbt(o)||dis)return true;if(c.chgSafe&&same(curEnt()||[],X))return true;
   for(const Y of entsIn(c.f,c.rx,c.ry).filter(Y=>!same(Y,X)&&opponents(Y,[X]).length)){
     if(!eActive(Y)||c.aoo.includes(Y.join(''))||eRg(Y)>1)continue;const oy=eObj(Y);
     if(cheb(oy,o)===1&&cheb(oy,{x:nx,y:ny})>1){c.aoo.push(Y.join(''));attack(Y,X,{aoo:1});if(!eAlive(X))return false}}
@@ -376,7 +434,7 @@ const aooOnPJStep=(n,nx,ny)=>aooFor(['p',n],nx,ny,S.G.cb&&S.G.cb.dis);
 function checkCombat(){if(S.G.cb)return;
   for(const p of S.G.pj){if(!p.on)continue;const e=['p',p.n];if(!eAlive(e)||eHidden(e))continue;
     if(hostileHere(p.f,p.rx,p.ry)){startCombat(p.f,p.rx,p.ry);return}}}
-function initOf(e){const s=eSheet(e);return die(10)+(s?car(s,'dex'):monStats(eObj(e).t,eObj(e).lv).dex)}
+function initOf(e){const s=eSheet(e);return die(10)+(s?car(s,'dex')+derive(s).ini:monStats(eObj(e).t,eObj(e).lv).dex)}
 function startCombat(f,rx,ry){
   const ord=entsIn(f,rx,ry).filter(e=>eSide(e)!=='neutre').map(e=>[e[0],e[1],initOf(e)]);
   for(const p of pjsIn(f,rx,ry)){delete PATH[p.n];if(S.G.dlg&&S.G.dlg.pj===p.n)S.G.dlg=null}
@@ -385,14 +443,27 @@ function startCombat(f,rx,ry){
   addLog('Combat ! Ordre : '+ord.map(e=>eName(e)).join(', ')+'.');advance();
 }
 function endCombat(win){const c=S.G.cb;if(!c)return;const here=pjsIn(c.f,c.rx,c.ry);
-  for(const e of entsIn(c.f,c.rx,c.ry)){const s=eSheet(e);if(s){delete s.bf.par;delete s.bf.bou;delete s.bf.ben}}
+  for(const e of entsIn(c.f,c.rx,c.ry)){const s=eSheet(e),o=eObj(e);if(o){delete o.brn;delete o.prov;delete o.ben;delete o.bou;delete o.par;delete o.bfU}if(s){for(const k of ['par','parV','parR','bou','bouV','ben','benH','benD','pierre','pierreV','aura','auraR','ripRd'])delete s.bf[k];delete s.unl}}
   if(win){addLog(`Victoire !${objDone(c.f,c.rx,c.ry)?'':' L’XP reste en attente : terminez les objectifs de la salle.'}`);
     // fin du combat : les PJ, mercenaires et PNJ alliés à terre se relèvent avec 1 PV
     const up=[];for(const e of entsIn(c.f,c.rx,c.ry)){if(e[0]==='m'||eSide(e)!=='pj')continue;const q=eSheet(e);if(q&&q.ok!==0&&q.ko){q.ko=0;q.pv=1;up.push(eName(e))}}
     if(up.length)addLog(`${up.join(', ')} se relève${up.length>1?'nt':''} avec 1 PV.`)}
   else{addLog('Tout le groupe est à terre… Fin de partie.');S.G.over={fl:S.G.fl+1,at:Date.now()}}
   S.G.cb=null}
-function tickBuffs(s){for(const k of ['par','bou','ben'])if(s.bf[k]>0){s.bf[k]--;if(!s.bf[k])delete s.bf[k]}}
+function tickBuffs(s){for(const k of ['par','bou','ben','pierre','hidT'])if(s.bf[k]>0){s.bf[k]--;if(!s.bf[k]){delete s.bf[k];if(k==='hidT')delete s.bf.hid}}}
+// effets au début du tour d'une entité ; renvoie false si elle meurt
+function turnStart(e){const o=eObj(e),s=eSheet(e);
+  if(!s&&o)for(const k of ['ben','bou','par'])if(o[k]){o[k].t--;if(o[k].t<=0)delete o[k]}
+  if(acidHit(e,o.x,o.y,'reste dans'),!eAlive(e))return false;
+  if(o.brn>0){o.brn--;o.burnt=1;addLog(`${eName(e)} brûle (2 dégâts).`);hurt(e,2,null);if(!eAlive(e))return false}
+  // régénération (troll) : sauf s'il a subi du feu ou de l'acide depuis son dernier tour
+  if(!s&&o&&e[0]==='m'){const ms=monStats(o.t,o.lv);if(ms.regen){if(o.burnt)addLog(`${eName(e)} ne se régénère pas : le feu ou l’acide l’en empêche.`);else if(o.pv<o.mx){const h=Math.min(o.mx-o.pv,1+Math.floor(o.lv/2));o.pv+=h;addLog(`${eName(e)} se régénère (+${h} PV).`)}}delete o.burnt}
+  if(o.prov){o.prov.t--;if(o.prov.t<=0)delete o.prov}
+  if(s&&s.bf.aura>0){const r=s.bf.auraR||1,W=car(s,'sag'),rad=r>=5?4:3;
+    for(const x of entsIn(o.f,o.rx,o.ry)){if(eSide(x)!=='pj')continue;const q=eSheet(x);if(!q||cheb(eObj(x),o)>rad)continue;
+      const h=[die(4)+Math.floor(W/4),die(6)+Math.floor(W/4),die(8)+Math.floor(W/4),die(8)+Math.floor(W/3),die(8)+Math.floor(W/2)][r-1]+derive(s).intB;healEnt(x,h,null,true)}
+    addLog(`L’aura de vie de ${eName(e)} soigne les alliés proches.`);s.bf.aura--;if(!s.bf.aura)delete s.bf.aura}
+  return true}
 function advance(){const c=S.G.cb;if(!c)return;
   if(!hostileHere(c.f,c.rx,c.ry))return endCombat(true);
   if(!pjsIn(c.f,c.rx,c.ry).some(p=>!sh(p.n).ko))return endCombat(false);
@@ -402,36 +473,48 @@ function advance(){const c=S.G.cb;if(!c)return;
     if(o.calm>0){o.calm--;if(!o.calm)addLog(`${eName(e)} sort de sa torpeur.`);continue}
     if(e[0]==='n'&&eSide(e)==='neutre')continue;
     if(e[0]==='p'&&!sh(e[1]).ok)continue;
-    if(s)tickBuffs(s);
-    if(e[0]==='p'&&isMerc(e[1])){Object.assign(c,{pm:derive(s).pm,act:1,bon:1,dis:0,chg:0});const tok=c.rd+':'+c.i;c.tok=tok;setTimeout(()=>{if(S.G.cb===c&&c.tok===tok)aiMerc(e)},550);return}
-    if(e[0]==='p'){Object.assign(c,{pm:derive(s).pm,act:1,bon:1,dis:0,chg:0});addLog(`Tour ${c.rd} : à ${pname(e[1])} de jouer.`);return}
-    Object.assign(c,{pm:s?derive(s).pm:monStats(o.t,o.lv).pm,act:1,bon:0,dis:0});const tok=c.rd+':'+c.i;c.tok=tok;
+    if(s)tickBuffs(s);if(!turnStart(e))continue;const down=o.down;delete o.down;
+    if(e[0]==='p'&&isMerc(e[1])){Object.assign(c,{pm:derive(s).pm,act:1,bon:1,dis:0,chg:0,chgD:0,chgSafe:0,fb:0,rel:null});if(down)c.pm=0;const tok=c.rd+':'+c.i;c.tok=tok;setTimeout(()=>{if(S.G.cb===c&&c.tok===tok)aiMerc(e)},550);return}
+    if(e[0]==='p'){Object.assign(c,{pm:derive(s).pm,act:1,bon:1,dis:0,chg:0,chgD:0,chgSafe:0,fb:0,rel:null});if(down){c.pm=0;addLog(`${pname(e[1])} est à terre : pas de déplacement ce tour.`)}addLog(`Tour ${c.rd} : à ${pname(e[1])} de jouer.`);return}
+    Object.assign(c,{pm:s?derive(s).pm:monStats(o.t,o.lv).pm,act:1,bon:0,dis:0,chgD:0,chgSafe:0,fb:0,rel:null});if(down)c.pm=0;const tok=c.rd+':'+c.i;c.tok=tok;
     setTimeout(()=>{if(S.G.cb===c&&c.tok===tok)aiTurn(e)},550);return}
   endCombat(true);
 }
 function stepCost(path,from){let c=0,x=from.x,y=from.y;return path.map(([a,b])=>{c+=(a!==x&&b!==y)?1.5:1;x=a;y=b;return c})}
-function bodiesFor(e){const o=eObj(e);return bodies(o.f,o.rx,o.ry,e[0]==='p'?[e[1]]:[],e[0]==='m'?e[1]:null,e[0]==='n'?e[1]:null)}
-function planTo(e,target,pm,rg){
-  const o=eObj(e),t=roomTiles(S.D,o.f,roomOf(o.f,o.rx,o.ry)),B=bodiesFor(e);let best=null;rg=rg||1;
-  const ok=(x,y)=>cheb({x,y},target)<=rg&&(rg<=1||cheb({x,y},target)<=1||los(t,x,y,target.x,target.y));
+function bodiesFor(e){const o=eObj(e),B=bodies(o.f,o.rx,o.ry,e[0]==='p'?[e[1]]:[],e[0]==='m'?e[1]:null,e[0]==='n'?e[1]:null);if(!o.sz||o.sz<2)return B;
+  // grande créature : une case de référence est bloquée si l'une de ses 4 cases est occupée
+  const A=new Set();for(const i of B){const x=i%RW,y=(i/RW)|0;for(const [dx,dy] of [[0,0],[-1,0],[0,-1],[-1,-1]])A.add((y+dy)*RW+x+dx)}return A}
+const BIGT={};
+function mvTiles(e){const o=eObj(e),t=tilesOf(o);if(!o.sz||o.sz<2)return t;const k=roomKey(o);if(BIGT[k]&&BIGT[k].t===t)return BIGT[k].g;
+  const g=new Uint8Array(t.length).fill(T.WALL);for(let y=0;y<RH-1;y++)for(let x=0;x<RW-1;x++){const i=y*RW+x;if(t[i]===T.FLOOR&&t[i+1]===T.FLOOR&&t[i+RW]===T.FLOOR&&t[i+RW+1]===T.FLOOR)g[i]=T.FLOOR}
+  BIGT[k]={t,g};return g}
+function planTo(e,target,pm,rg,noAvoid){
+  if(!noAvoid&&!isMimic(e)&&acidCells(eObj(e)).size){const r=planTo(e,target,pm,rg,'x');if(!r.steps.some(([x,y])=>acidAt(eObj(e),x,y)))return r;const r2=planToB(e,target,pm,rg,new Set([...bodiesFor(e),...acidCells(eObj(e))]));if(r2.reach||!r.reach)return r2.steps.length||r2.reach?r2:r;return r}
+  return planToB(e,target,pm,rg,bodiesFor(e))}
+function planToB(e,target,pm,rg,B){
+  const o=eObj(e),t=mvTiles(e),tl=tilesOf(o),z=o.sz||1;let best=null;rg=rg||1;
+  const ok=(x,y)=>inRg({x,y,sz:o.sz},target,rg)&&(rg<=1||cheb({x,y,sz:o.sz},target)<=1||los(tl,x,y,target.x,target.y));
   if(ok(o.x,o.y))return {steps:[],reach:true,cost:0};
-  const cand=[];for(let y=Math.max(1,target.y-rg);y<=Math.min(RH-2,target.y+rg);y++)for(let x=Math.max(1,target.x-rg);x<=Math.min(RW-2,target.x+rg);x++)if(ok(x,y)&&!(x===target.x&&y===target.y))cand.push([x,y]);
+  const cand=[];for(let y=Math.max(1,target.y-rg-z+1);y<=Math.min(RH-2,target.y+rg+1);y++)for(let x=Math.max(1,target.x-rg-z+1);x<=Math.min(RW-2,target.x+rg+1);x++)if(t[y*RW+x]===T.FLOOR&&ok(x,y)&&cheb({x,y,sz:o.sz},target)>0)cand.push([x,y]);
   for(const [x,y] of cand){const r=findPath(t,o.x,o.y,x,y,B);if(r&&(!best||r.cost<best.cost))best=r}
   if(!best)return {steps:[],reach:false,cost:99};
   const cs=stepCost(best.path,o);let k=0;while(k<cs.length&&cs[k]<=pm)k++;
   return {steps:best.path.slice(0,k),reach:k===best.path.length,cost:best.cost}}
 async function entMove(e,steps,aoo){const c=S.G.cb,o=eObj(e);
-  for(const [x,y] of steps){if(S.G.cb!==c)return false;if(!aooFor(e,x,y,!aoo)){changed();return false}o.x=x;o.y=y;changed();await sleep(150)}
+  for(const [x,y] of steps){if(S.G.cb!==c)return false;if(!aooFor(e,x,y,!aoo)){changed();return false}o.x=x;o.y=y;acidHit(e,x,y,'traverse');if(!eAlive(e)){changed();return false}changed();await sleep(150)}
   return true}
 // tireurs (arme ou attaque à distance) : se placer à la portée maximale de la cible ;
 // au contact d'un ennemi, 1d6 : 1-2 attaque au contact (désavantage), 3-4 désengagement et éloignement maximal,
 // 5-6 recule jusqu'à sa portée en subissant les attaques d'opportunité, puis tire
-function reachCells(e,pm){const o=eObj(e),t=tilesOf(o),cm=GB.costMap(t,o.x,o.y,bodiesFor(e),pm),out=[{x:o.x,y:o.y,c:0}];
+function reachCells(e,pm){const o=eObj(e),t=mvTiles(e),cm=GB.costMap(t,o.x,o.y,bodiesFor(e),pm),out=[{x:o.x,y:o.y,c:0}];
   for(let i=0;i<cm.length;i++)if(cm[i]>0&&cm[i]<=pm&&t[i]===T.FLOOR)out.push({x:i%RW,y:(i/RW)|0,c:cm[i]});return out}
-function pathTo(e,x,y){const o=eObj(e);if(o.x===x&&o.y===y)return [];const r=findPath(tilesOf(o),o.x,o.y,x,y,bodiesFor(e));return r?r.path:[]}
+function pathTo(e,x,y){const o=eObj(e);if(o.x===x&&o.y===y)return [];const r=findPath(mvTiles(e),o.x,o.y,x,y,bodiesFor(e));return r?r.path:[]}
+const provTarget=(e,tg)=>{const o=eObj(e);if(!o||!o.prov)return null;return tg.find(x=>o.prov.m?(x[0]==='m'&&x[1]===o.prov.m):(x[0]==='p'&&x[1]===o.prov.n))||null};
+// PJ provoqué par une créature : il ne peut viser qu'elle tant qu'elle est debout dans la salle
+const provEnt=p=>{if(!p||!p.prov||!p.prov.m)return null;const m=monById(p.prov.m);return m&&m.pv>0&&m.f===p.f&&m.rx===p.rx&&m.ry===p.ry?['m',m.id]:null};
 async function aiRanged(e,c,o,pm,rg,tg){
   const P=x=>eObj(x),tl=tilesOf(o),low=a=>a.slice().sort((a,b)=>eDef(a)-eDef(b))[0];
-  const sight=(x,y,tp)=>cheb({x,y},tp)<=rg&&los(tl,x,y,tp.x,tp.y),safe=q=>tg.every(x=>cheb(P(x),q)>=2);
+  const sight=(x,y,tp)=>inRg({x,y},tp,rg)&&los(tl,x,y,tp.x,tp.y),safe=q=>tg.every(x=>cheb(P(x),q)>=2);
   const kite=tp=>{let best=null;for(const q of reachCells(e,pm)){if(!sight(q.x,q.y,tp)||!safe(q))continue;const sc=cheb(q,tp)*10-q.c;if(!best||sc>best.sc)best={...q,sc}}return best};
   const contact=tg.filter(x=>cheb(P(x),o)===1);let target=null,mode='tir',aoo=true,ok=true;
   if(contact.length){const r=die(6);
@@ -441,33 +524,304 @@ async function aiRanged(e,c,o,pm,rg,tg){
   if(mode==='fuite'){let best=null;for(const q of reachCells(e,pm)){const m=Math.min(...tg.map(x=>cheb(P(x),q))),sc=m*10-q.c;if(!best||sc>best.sc)best={...q,sc}}
     if(best)ok=await entMove(e,pathTo(e,best.x,best.y),false)}
   else{
-    if(!target){const marked=eSide(e)==='foe'?tg.find(x=>P(x).tg):null;
+    if(!target){const marked=provTarget(e,tg)||(eSide(e)==='foe'?tg.find(x=>P(x).tg):null);
       const cand=tg.map(x=>({x,k:kite(P(x))})).filter(z=>z.k);
       target=marked&&cand.some(z=>same(z.x,marked))?marked:cand.length?low(cand.map(z=>z.x)):(marked||tg.slice().sort((a,b)=>cheb(P(a),o)-cheb(P(b),o))[0])}
     const tp=P(target);
     if(mode!=='contact'){const k=kite(tp);
       if(k){if(k.x!==o.x||k.y!==o.y)ok=await entMove(e,pathTo(e,k.x,k.y),aoo)}
       else if(!sight(o.x,o.y,tp)){const pl=planTo(e,tp,pm,rg);ok=await entMove(e,pl.steps,aoo)}}
-    if(ok&&S.G.cb===c&&eAlive(e)&&eAlive(target)&&cheb(tp,o)<=rg&&los(tilesOf(o),o.x,o.y,tp.x,tp.y))attack(e,target,{verb:'touche à distance'})}
+    if(ok&&S.G.cb===c&&eAlive(e)&&eAlive(target)&&inRg(tp,o,rg)&&los(tilesOf(o),o.x,o.y,tp.x,tp.y))attack(e,target,{verb:'touche à distance'})}
   if(S.G.cb!==c)return;
   changed();await sleep(350);const ce=curEnt();if(S.G.cb===c&&ce&&same(ce,e)){advance();changed()}}
+// ==== groupe 1 : coffres, mimique, acide, IA des gobelins ====
+let HEALER=null; // PJ qui lance un soin (suivi des soins pour l'IA de la mimique)
+const D8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const isMimic=e=>!!e&&e[0]==='m'&&((MONSTERS[(eObj(e)||{}).t]||{}).nat==='mimique');
+const monAi=x=>x&&x[0]==='m'?monStats(eObj(x).t,eObj(x).lv).ai:null;
+const roomKey=o=>`${o.f},${o.rx},${o.ry}`;
+// acide : cases contaminées d'une salle {index de case: dégâts}, jusqu'au départ du groupe
+const acidMap=o=>(S.G.acid||{})[roomKey(o)]||null;
+const acidAt=(o,x,y)=>{const m=acidMap(o);return m?(m[y*RW+x]|0):0};
+const acidCells=o=>{const m=acidMap(o);return new Set(m?Object.keys(m).map(Number):[])};
+function acidHit(e,x,y,how){if(!e||isMimic(e)||!eAlive(e))return;const o=eObj(e);if(!o)return;const v=cellsOf({x,y,sz:o.sz}).reduce((m,[a,b])=>Math.max(m,acidAt(o,a,b)),0);if(!v)return;o.burnt=1;
+  addLog(`${eName(e)} ${how} l’acide : ${v} dégâts.`);hurt(e,v,null)}
+// groupe d'apparition d'une zone : tiré une fois pour toutes à partir de la graine et du numéro de zone
+function spawnGroupOf(f,rx,ry){const room=roomOf(f,rx,ry),g=room&&room.g!=null?room.g:0,row=SPAWN_TABLE[Math.max(0,Math.min(19,f))],r=GB.mulberry32(GB.seedNum(String(S.G.seed)+'|groupe|'+g));
+  let x=r()*100;for(let i=0;i<row.length;i++){x-=row[i];if(x<0)return i}return 0}
+// coffres : 30 % des salles des groupes à coffre en ont un ; 30 % des coffres sont des mimiques (provisoire)
+function rollChests(f,rx,ry,from){if(!isAuto()||!S.G.cofR)return;const key=`${f},${rx},${ry}`;if(S.G.cofR.includes(key))return;S.G.cofR.push(key);
+  if(safeRoom(f,rx,ry)||!SPAWN_GROUPS[spawnGroupOf(f,rx,ry)].coffre||Math.random()>=0.3)return;
+  const t=roomTiles(S.D,f,roomOf(f,rx,ry)),B=bodies(f,rx,ry,[]),seen=reach8(t,from,new Set()),cells=[];
+  for(let y=2;y<RH-2;y++)for(let x=2;x<RW-2;x++){const i=y*RW+x;if(t[i]!==T.FLOOR||B.has(i)||!seen[i])continue;
+    if(Math.min(...from.map(([a,b])=>Math.max(Math.abs(a-x),Math.abs(b-y))))<4)continue;
+    let wall=0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])if(t[(y+dy)*RW+x+dx]===T.WALL)wall++;cells.push([x,y,wall])}
+  if(!cells.length)return;const wl=cells.filter(c=>c[2]>0),pk=pickR(wl.length?wl:cells);
+  S.G.cof.push({id:++S.G.cofid,f,rx,ry,x:pk[0],y:pk[1],mim:Math.random()<0.3?1:0,lv:Math.max(1,f+1+difOf().lv),open:0,det:[]})}
+function placeChest(f,rx,ry,x,y,mim){S.G.cof.push({id:++S.G.cofid,f,rx,ry,x,y,mim:mim?1:0,lv:Math.max(1,f+1),open:0,det:[]});addLog(`Le MJ pose un coffre${mim?' (mimique)':''}.`);changed()}
+// ouvrir (ou frapper) un coffre, hors combat seulement
+function openChest(n,k,open){if(S.G.cb)return;const p=pjOf(n);
+  if(k.mim)return revealMimic(k,open?n:0);
+  if(!open){addLog(`${pname(n)} frappe le coffre : il est solide, rien ne se passe.`);return}
+  k.open=1;const po=die(6)*(k.f+1)+die(6),it=rollLoot(k.f+1);dropAt(p.f,p.rx,p.ry,p.x,p.y,'po',po);dropAt(p.f,p.rx,p.ry,p.x,p.y,'it',it);
+  addLog(`${pname(n)} ouvre le coffre : ${po} po et ${ITEMS[it].nom} !`)}
+function revealMimic(k,n){S.G.cof=S.G.cof.filter(q=>q!==k);const t='mimique_con',ms=monStats(t,k.lv);setRes(k.f,k.rx,k.ry,false);pendOf(k.f,k.rx,k.ry).c=1;
+  S.G.mo.push({id:++S.G.mid,t,lv:k.lv,f:k.f,rx:k.rx,ry:k.ry,x:k.x,y:k.y,pv:ms.pv,mx:ms.pv,pp:0,calm:0,ks:[]});const e=['m',S.G.mid];
+  addLog(`Le coffre s’ouvre sur une gueule pleine de dents : c’est une mimique !`);
+  if(n&&eAlive(['p',n]))mimicBite(e,['p',n],'surprend et mord');
+  checkCombat();changed()}
+const healAny=(x,h,by)=>{if(eSheet(x))return healEnt(x,h,by);const q=eObj(x);const g=Math.min(q.mx,q.pv+h)-q.pv;q.pv+=g;addLog(`${by} soigne ${eName(x)} (+${g} PV).`)};
+const isShooter=x=>{const s=eSheet(x);if(!s)return eRg(x)>1;const d=derive(s);return (d.rg>1&&!d.reach)||Object.keys(skAll(s)).some(id=>SKILLS[id]&&SKILLS[id].spell)};
+async function aiEnd(e,c){if(S.G.cb!==c)return;changed();await sleep(350);const ce=curEnt();if(S.G.cb===c&&ce&&same(ce,e)){advance();changed()}}
+// score de cible commun : 20 − Défense, +4 sous la moitié de ses PV, +2 le plus proche, −3 s'il faut subir une attaque d'opportunité, bonus, + 1d6
+function aiScore(e,o,list,bonus){const P=x=>eObj(x),all=opponents(e,entsIn(o.f,o.rx,o.ry)),dmin=Math.min(...list.map(x=>cheb(P(x),o))),contact=all.filter(x=>cheb(P(x),o)===1);
+  return list.map(x=>{let v=20-eDef(x);if(eHalf(x))v+=4;if(cheb(P(x),o)===dmin)v+=2;if(contact.length&&!contact.some(y=>same(x,y)))v-=3;v+=bonus?bonus(x):0;const r=die(6);return {x,b:v,r,v:v+r}}).sort((a,b)=>b.v-a.v)}
+function pickScore(e,o,list,bonus,lab){const sc=aiScore(e,o,list,bonus);aiLog(`${eName(e)} — ${lab||'cible'} : ${sc.slice(0,3).map(z=>`${eName(z.x)} ${z.b}+${z.r}=${z.v}`).join(' · ')}`);return sc[0].x}
+// se replacer : à 3 cases d'un allié, le plus loin possible des PJ et des mercenaires (désengagement : sans attaque d'opportunité)
+async function retreat(e,c,o,tg,allies,dis){const P=x=>eObj(x);let best=null;
+  for(const q of reachCells(e,c.pm)){if(acidAt(o,q.x,q.y)&&!(q.x===o.x&&q.y===o.y))continue;const dmin=tg.length?Math.min(...tg.map(x=>cheb(P(x),q))):9,da=allies.length?Math.min(...allies.map(a=>cheb(P(a),q))):3;
+    const sc=Math.min(dmin,6)*10-Math.abs(da-3)*4-Math.max(0,da-3)*20-q.c*0.2;if(!best||sc>best.sc)best={...q,sc}}
+  if(best&&(best.x!==o.x||best.y!==o.y))await entMove(e,pathTo(e,best.x,best.y),!dis)}
+// ---- gobelin archer : garde ses distances, tire ----
+async function gobArcher(e,c,o,tg){const ms=monStats(o.t,o.lv),sk=ms.sk||{},me=eName(e),P=x=>eObj(x),rg=ms.rg,t=tilesOf(o),end=()=>aiEnd(e,c);
+  const sup=entsIn(c.f,c.rx,c.ry).filter(a=>!same(a,e)&&eAlive(a)&&eSide(a)===eSide(e)&&['gob_sag','gob_int'].includes(monAi(a)));
+  const bonus=x=>sup.some(a=>((c.hb||{})[a.join('')]||[]).includes(x.join('')))?3:0;
+  const forced=provTarget(e,tg)||(tg.find(x=>P(x).tg)),contact=tg.filter(x=>cheb(P(x),o)===1);
+  const safe=q=>tg.every(x=>cheb(P(x),q)>=2),sightFrom=(q,tp)=>inRg(q,tp,rg)&&los(t,q.x,q.y,tp.x,tp.y);
+  const spot=tp=>{let best=null;for(const q of reachCells(e,c.pm)){if(acidAt(o,q.x,q.y)&&!(q.x===o.x&&q.y===o.y))continue;if(!sightFrom(q,tp)||!safe(q))continue;const d=cheb(q,tp),sc=(d>=3?20:d===2?15:0)-q.c;if(!best||sc>best.sc)best={...q,sc}}return best};
+  let target=forced||pickScore(e,o,tg,bonus),shoot=true;
+  if(contact.length&&!forced){const r=die(6);
+    if(r<=2){target=pickScore(e,o,contact,bonus,'tir au contact');aiLog(`${me} — 1d6 = ${r} : tire au contact`)}
+    else{const dis=r<=4;if(dis){shoot=false;c.act=0;addLog(`${me} se désengage.`)}aiLog(`${me} — 1d6 = ${r} : ${dis?'désengagement':'recule sous les coups'}`);
+      const sp=spot(P(target));if(sp){if(!await entMove(e,pathTo(e,sp.x,sp.y),!dis))return end()}else await retreat(e,c,o,tg,[],dis)}}
+  else if(!contact.length){const tp=P(target);if(!(sightFrom(o,tp)&&safe(o))){const sp=spot(tp);if(sp){if(!await entMove(e,pathTo(e,sp.x,sp.y),true))return end()}else{const pl=planTo(e,tp,c.pm,rg);if(!await entMove(e,pl.steps,true))return end()}}}
+  if(!shoot||!c.act||S.G.cb!==c||!eAlive(e)||!eAlive(target))return end();
+  const adj=tg.filter(x=>eAlive(x)&&cheb(P(x),o)===1);if(adj.length&&!adj.some(x=>same(x,target)))target=adj[0];
+  if(!inRange(o,[P(target).x,P(target).y],rg))return end();
+  c.act=0;
+  if(sk.frappe_precise&&o.pp>=ppCost('frappe_precise',sk.frappe_precise)){const r=sk.frappe_precise,cost=ppCost('frappe_precise',r),avg=(ms.d+1)/2+ms.db+skVal('frappe_precise','dmg',r);
+    if(aiRoll(me,'Frappe précise',(eDef(target)>=14?4:0)+(avg>=ePv(target)?5:0)-(o.pp<=cost?4:0),12)){o.pp-=cost;attack(e,target,{hit:skVal('frappe_precise','hit',r),extra:skVal('frappe_precise','dmg',r),crit19:r>=5,verb:'décoche une flèche précise sur'});return end()}}
+  attack(e,target,{verb:'tire sur'});return end()}
+// ---- gobelin chaman : soigne, protège, bénit ; au contact sans sort lancé, il se désengage ----
+async function gobChaman(e,c,o,tg){const ms=monStats(o.t,o.lv),sk=ms.sk||{},me=eName(e),P=x=>eObj(x),W=ms.W,end=()=>aiEnd(e,c);
+  const allies=entsIn(c.f,c.rx,c.ry).filter(x=>!same(x,e)&&eAlive(x)&&eSide(x)===eSide(e)),friends=[e,...allies];
+  const fr=x=>{const s=eSheet(x),q=P(x);return s?s.pv/derive(s).pvMax:q.pv/q.mx},atPJ=x=>tg.some(y=>cheb(P(y),P(x))===1),cost=id=>ppCost(id,sk[id]),W2=Math.max(1,Math.floor(W/2));
+  const contact=()=>tg.filter(x=>cheb(P(x),o)===1),strong=x=>['gob_for','rat_for'].includes(monAi(x));
+  const tryCast=async canMove=>{
+    if(sk.soin&&o.pp>=cost('soin')){const r=sk.soin,rg=skVal('soin','rg',r),w=friends.filter(x=>fr(x)<0.5).sort((a,b)=>fr(a)-fr(b))[0];
+      if(w){const wo=P(w);let ok=same(w,e)||inRg(o,wo,rg);
+        if(!ok&&canMove){const pl=planTo(e,wo,c.pm,rg);if(pl.reach){if(!await entMove(e,pl.steps,true))return true;ok=true}}
+        if(ok&&aiRoll(me,'Soin',(fr(w)<0.25?6:0)-(o.pp<=cost('soin')?4:0),6)){o.pp-=cost('soin');c.act=0;
+          const h=[2+Math.floor(W/2),4+Math.floor(W/2),4+die(4)+Math.floor(W/2),4+die(8)+Math.floor(W/2),4+die(8)+W][r-1];
+          for(const x of (r>=5?friends.filter(x=>cheb(P(x),wo)<=1):[w]))healAny(x,h,me);return true}}}
+    const reachTo=async(list,rg)=>{for(const w of list){if(inRg(o,P(w),rg))return w}if(!canMove)return null;for(const w of list){const pl=planTo(e,P(w),c.pm,rg);if(pl.reach){if(!await entMove(e,pl.steps,true))return null;return w}}return null};
+    if(sk.bouclier_arcanique&&o.pp>=cost('bouclier_arcanique')){const r=sk.bouclier_arcanique,rg=skVal('bouclier_arcanique','rg',r);
+      const w=await reachTo(friends.filter(x=>x[0]==='m'&&atPJ(x)&&!P(x).bou).sort((a,b)=>(monAi(b)==='gob_for')-(monAi(a)==='gob_for')),rg);
+      if(S.G.cb!==c||!eAlive(e))return true;
+      if(w&&aiRoll(me,'Bouclier arcanique',monAi(w)==='gob_for'?3:0,12)){o.pp-=cost('bouclier_arcanique');c.act=0;P(w).bou={v:skVal('bouclier_arcanique','def',r),t:W2};addLog(`${me} protège ${eName(w)} d’un bouclier arcanique (+${P(w).bou.v} en Défense).`);return true}}
+    if(sk.benediction&&o.pp>=cost('benediction')){const r=sk.benediction,rg=skVal('benediction','rg',r);
+      const w=await reachTo(friends.filter(x=>x[0]==='m'&&atPJ(x)&&!P(x).ben).sort((a,b)=>strong(b)-strong(a)),rg);if(S.G.cb!==c||!eAlive(e))return true;
+      if(w&&aiRoll(me,'Bénédiction',strong(w)?3:0,12)){o.pp-=cost('benediction');c.act=0;P(w).ben={h:skVal('benediction','hit',r),d:skVal('benediction','dmg',r),t:W2};addLog(`${me} bénit ${eName(w)} (+${P(w).ben.h} au toucher).`);return true}}
+    return false};
+  const cast=await tryCast(!contact().length);
+  if(S.G.cb!==c||!eAlive(e))return end();
+  // se replacer à 3 cases d'un allié engagé au contact des PJ (pour pouvoir le soutenir), sinon de n'importe quel allié
+  if(!cast){const dis=contact().length>0,eng=allies.filter(atPJ);if(dis){c.act=0;addLog(`${me} se désengage.`)}await retreat(e,c,o,tg,eng.length?eng:allies,dis)}
+  return end()}
+// ---- gobelin sorcier : Boule de feu, Trait de feu, Trait magique gratuit ; jamais à la baguette ----
+async function gobSorcier(e,c,o,tg){const ms=monStats(o.t,o.lv),sk=ms.sk||{},me=eName(e),P=x=>eObj(x),I=ms.I,t=tilesOf(o),end=()=>aiEnd(e,c);
+  const allies=entsIn(c.f,c.rx,c.ry).filter(x=>!same(x,e)&&eAlive(x)&&eSide(x)===eSide(e)),forced=provTarget(e,tg)||(tg.find(x=>P(x).tg));
+  const contact=tg.filter(x=>cheb(P(x),o)===1);
+  if(contact.length&&!provTarget(e,tg)){const r=die(6);if(r>=5){aiLog(`${me} — 1d6 = ${r} : se désengage`);c.act=0;addLog(`${me} se désengage.`);await retreat(e,c,o,tg,allies,true);return end()}aiLog(`${me} — 1d6 = ${r} : reste et lance un sort`)}
+  if(sk.boule_feu&&!o.bfU&&c.act&&o.pp>=ppCost('boule_feu',sk.boule_feu)){const r=sk.boule_feu,rg=skVal('boule_feu','rg',r),h=(skVal('boule_feu','zone',r)-1)/2;let best=null;
+    for(let y=1;y<RH-1;y++)for(let x=1;x<RW-1;x++){if(!inRg(o,{x,y},rg)||!los(t,o.x,o.y,x,y))continue;const inZ=q=>Math.max(Math.abs(q.x-x),Math.abs(q.y-y))<=h;
+      if(inZ(o)||allies.some(a=>inZ(P(a))))continue;const n=tg.filter(q=>inZ(P(q))).length;if(n>=2&&(!best||n>best.n))best={x,y,n}}
+    if(best&&aiRoll(me,'Boule de feu',4*best.n,18)){o.pp-=ppCost('boule_feu',r);o.bfU=1;c.act=0;const [k,dd]=skVal('boule_feu','dice',r);addLog(`${me} lance une boule de feu !`);
+      for(const x of entsIn(c.f,c.rx,c.ry).filter(q=>eAlive(q)&&Math.max(Math.abs(P(q).x-best.x),Math.abs(P(q).y-best.y))<=h)){let dm=Math.floor(I/2);for(let i=0;i<k;i++)dm+=die(dd);attack(e,x,{spell:1,flat:dm,fire:1,verb:'brûle'})}
+      return end()}}
+  let target=forced||pickScore(e,o,tg);
+  const rgTM=sk.trait_magique?skVal('trait_magique','rg',sk.trait_magique):5,rgTF=sk.trait_feu?skVal('trait_feu','rg',sk.trait_feu):0,sightFrom=(q,tp,rg)=>inRg(q,tp,rg)&&los(t,q.x,q.y,tp.x,tp.y);
+  const rgPos=sk.trait_feu&&o.pp>=ppCost('trait_feu',sk.trait_feu)?rgTF:rgTM;
+  if(!contact.length){const tp=P(target);let best=null;
+    for(const q of reachCells(e,c.pm)){if(acidAt(o,q.x,q.y)&&!(q.x===o.x&&q.y===o.y))continue;if(!sightFrom(q,tp,rgPos))continue;const sc=Math.min(...tg.map(x=>cheb(P(x),q)))*10-q.c;if(!best||sc>best.sc)best={...q,sc}}
+    if(best){if(best.x!==o.x||best.y!==o.y){if(!await entMove(e,pathTo(e,best.x,best.y),true))return end()}}
+    else{const pl=planTo(e,tp,c.pm,rgPos);if(!await entMove(e,pl.steps,true))return end()}}
+  if(S.G.cb!==c||!eAlive(e)||!c.act||!eAlive(target))return end();
+  const tp=P(target);
+  if(sk.trait_feu&&o.pp>=ppCost('trait_feu',sk.trait_feu)&&sightFrom(o,tp,rgTF)){const r=sk.trait_feu,[k,dd]=skVal('trait_feu','dice',r),cost=ppCost('trait_feu',r),avg=k*(dd+1)/2+Math.floor(I/2);
+    if(aiRoll(me,'Trait de feu',(avg>=ePv(target)?5:0)-(o.pp<=cost?4:0),10)){o.pp-=cost;c.act=0;let dm=Math.floor(I/2);for(let i=0;i<k;i++)dm+=die(dd);attack(e,target,{spell:1,flat:dm,fire:1,verb:'embrase'});if(r>=5&&eAlive(target))tp.brn=2;return end()}}
+  if(sk.trait_magique&&sightFrom(o,tp,rgTM)){const r=sk.trait_magique,dm=Math.max(1,[Math.floor(I/4),Math.floor(I/4)+1,Math.floor(I/3),Math.floor(I/3)+2,Math.floor(I/3)+2][r-1]);c.act=0;
+    attack(e,target,{spell:1,flat:dm,verb:'lance un trait magique sur'});if(r>=5&&eAlive(target))attack(e,target,{spell:1,flat:Math.max(1,Math.floor(I/3)+2),verb:'relance un trait magique sur'})}
+  return end()}
+// ---- mimique : bond, puis 1d10 (1 Crachat acide, 2-3 Large langue, 4-8 Morsure, 9-10 Salive) ; sans cible, capacité suivante ----
+const SIDES={N:[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0]],S:[[-1,1],[0,1],[1,1],[-1,0],[1,0]],O:[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1]],E:[[1,-1],[1,0],[1,1],[0,-1],[0,1]]};
+const sideHits=(tg,side,q)=>tg.filter(x=>{const p=eObj(x);return SIDES[side].some(([dx,dy])=>p.x===q.x+dx&&p.y===q.y+dy)});
+const rollDice=(k,d)=>()=>{let s=0;for(let i=0;i<k;i++)s+=die(d);return s};
+function mimicBite(e,T2,verb){const o=eObj(e),ms=monStats(o.t,o.lv),r=ms.mr,[k,d]=[[1,8],[1,10],[2,8],[2,10],[3,10]][r-1];
+  attack(e,T2,{hit:[5,6,7,8,9][r-1],roll:rollDice(k,d),dbx:r===1?Math.floor(ms.F/4):Math.floor(ms.F/2),verb:verb||'mord'})}
+function mimicTongue(e,o,ms,tg){let best=null;for(const sd in SIDES){const h=sideHits(tg,sd,o);if(!h.length)continue;const v=3*h.length+die(4);if(!best||v>best.v)best={h,v}}
+  if(!best)return false;const r=ms.mr,[k,d]=[[1,6],[1,8],[2,6],[2,8],[3,6]][r-1],dbx=r===5?Math.floor(ms.F/2):Math.floor(ms.F/4);
+  addLog(`${eName(e)} déploie une large langue (${best.h.length} cible(s)).`);for(const x of best.h)if(eAlive(x))attack(e,x,{roll:rollDice(k,d),dbx,verb:'fouette'});return true}
+function mimicSaliva(e,o,ms,tg,c){const t=tilesOf(o),vis=tg.filter(x=>{const p=eObj(x);return los(t,o.x,o.y,p.x,p.y)});if(!vis.length)return false;
+  const dt=((c.dt||{})[e.join('')])||{},hl=c.heal||{},T2=pickScore(e,o,vis,x=>Math.floor((dt[x.join('')]||0)/5)+Math.floor((hl[x.join('')]||0)/5),'Salive');
+  const r=ms.mr,[k,d]=[[1,6],[1,8],[2,6],[2,8],[3,6]][r-1];attack(e,T2,{spell:1,flat:Math.max(1,(r===5?Math.floor(ms.I/2):Math.floor(ms.I/4))+rollDice(k,d)()),verb:'projette sa salive sur'});return true}
+function contaminate(o,cells,val,tg){const key=roomKey(o),t=tilesOf(o),open=v=>v===T.FLOOR||v===T.RUBBLE||v===T.WATER;S.G.acid=S.G.acid||{};const m=S.G.acid[key]=S.G.acid[key]||{};const pjs=tg.map(x=>eObj(x));
+  for(const [x,y] of cells){const i=y*RW+x;if(!m[i]){m[i]=val;continue}
+    // case déjà contaminée : l'acide déborde sur une case saine voisine de la flaque, de préférence vers les PJ
+    let best=null;for(const kk of Object.keys(m)){const ci=+kk,cx=ci%RW,cy=(ci/RW)|0;for(const [dx,dy] of D8){const nx=cx+dx,ny=cy+dy,ni=ny*RW+nx;
+      if(nx<1||ny<1||nx>=RW-1||ny>=RH-1||m[ni]||!open(t[ni]))continue;const d=pjs.length?Math.min(...pjs.map(p=>Math.max(Math.abs(p.x-nx),Math.abs(p.y-ny)))):0;
+      const sc=d+Math.max(Math.abs(nx-x),Math.abs(ny-y))*0.3+Math.random()*0.5;if(!best||sc<best.sc)best={ni,sc}}}
+    if(best)m[best.ni]=val}}
+function mimicSpit(e,o,ms,tg){const t=tilesOf(o),r=ms.mr,P=x=>eObj(x),open=v=>v===T.FLOOR||v===T.RUBBLE||v===T.WATER,am=acidMap(o)||{};let best=null;
+  for(let sy=1;sy<RH-2;sy++)for(let sx=1;sx<RW-2;sx++){const cells=[[sx,sy],[sx+1,sy],[sx,sy+1],[sx+1,sy+1]];if(!cells.every(([x,y])=>open(t[y*RW+x])))continue;
+    const inside=tg.filter(x=>cells.some(([a,b])=>P(x).x===a&&P(x).y===b));if(!inside.length||!cells.some(([x,y])=>los(t,o.x,o.y,x,y)))continue;
+    const v=3*inside.length+(inside.some(isShooter)?2:0)+cells.filter(([x,y])=>!am[y*RW+x]).length+die(6);if(!best||v>best.v)best={cells,inside,v}}
+  if(!best)return false;const [k,d,ib]=[[1,4,0],[1,6,0],[1,6,1],[1,8,1],[2,6,1]][r-1];
+  addLog(`${eName(e)} crache une gerbe d’acide !`);
+  for(const x of best.inside)if(eAlive(x))attack(e,x,{spell:1,flat:Math.max(1,(ib?Math.floor(ms.I/4):0)+rollDice(k,d)()),acid:1,verb:'asperge d’acide'});
+  contaminate(o,best.cells,[2,2,3,4,5][r-1],tg);return true}
+async function mimicTurn(e,c,o,tg){const ms=monStats(o.t,o.lv),me=eName(e),P=x=>eObj(x),t=tilesOf(o),end=()=>aiEnd(e,c);
+  const free=(x,y)=>{if(x<1||y<1||x>=RW-1||y>=RH-1)return false;const i=y*RW+x;return t[i]===T.FLOOR&&!bodiesFor(e).has(i)&&!entsIn(o.f,o.rx,o.ry).some(z=>!same(z,e)&&eAlive(z)&&eObj(z).x===x&&eObj(z).y===y)};
+  const near=()=>tg.filter(x=>eAlive(x)&&cheb(P(x),o)===1),bestSide=q=>Math.max(0,...Object.keys(SIDES).map(sd=>sideHits(tg,sd,q).length));
+  let bond=null;
+  if(!near().length){let bd=1e9;for(const [dx,dy] of D8){const x=o.x+dx,y=o.y+dy;if(!free(x,y))continue;const d=Math.min(...tg.map(z=>cheb(P(z),{x,y})));if(d<bd){bd=d;bond=[x,y]}}}
+  else if(die(2)===1){let bv=bestSide(o);for(const [dx,dy] of D8){const x=o.x+dx,y=o.y+dy;if(!free(x,y))continue;const v=bestSide({x,y});if(v>bv){bv=v;bond=[x,y]}}}
+  if(bond){o.x=bond[0];o.y=bond[1];addLog(`${me} fait un bond.`);aiLog(`${me} — Bond`);changed();await sleep(250)}
+  if(!c.act||S.G.cb!==c)return end();
+  const d10=die(10),start=d10===1?0:d10<=3?1:d10<=8?2:3,names=['Crachat acide','Large langue','Morsure','Salive sous pression'];aiLog(`${me} — 1d10 = ${d10} : ${names[start]}`);
+  const acts=[()=>mimicSpit(e,o,ms,tg),()=>mimicTongue(e,o,ms,tg),()=>{const nb=near();if(!nb.length)return false;mimicBite(e,pickScore(e,o,nb,null,'Morsure'));return true},()=>mimicSaliva(e,o,ms,tg,c)];
+  c.act=0;for(let i=0;i<4;i++){const j=(start+i)%4;if(acts[j]()){if(i)aiLog(`${me} — sans cible, passe à : ${names[j]}`);break}}
+  return end()}
+// ---- trolls (2 × 2 cases) : capacités propres sans PP ----
+// côté d'un bloc de 2 × 2 : les 4 cases alignées le long d'un côté
+function bigSide(o,sd,tg){const z=o.sz||1,cells=[];for(let i=-1;i<=z;i++){if(sd==='N')cells.push([o.x+i,o.y-1]);if(sd==='S')cells.push([o.x+i,o.y+z]);if(sd==='O')cells.push([o.x-1,o.y+i]);if(sd==='E')cells.push([o.x+z,o.y+i])}
+  return tg.filter(x=>eAlive(x)&&cellsOf(eObj(x)).some(([a,b])=>cells.some(([u,v])=>u===a&&v===b)))}
+function shieldBash(e,T2){const o=eObj(e),q=eObj(T2),z=o.sz||1,cx=o.x+(z-1)/2,cy=o.y+(z-1)/2,dx=Math.sign(q.x-cx),dy=Math.sign(q.y-cy),t=tilesOf(o);let m=0;
+  const B=bodies(o.f,o.rx,o.ry,T2[0]==='p'?[T2[1]]:[],T2[0]==='m'?T2[1]:null,T2[0]==='n'?T2[1]:null);
+  if(!(q.sz>1))for(;m<2;m++){const x=q.x+dx,y=q.y+dy;if(t[y*RW+x]!==T.FLOOR||B.has(y*RW+x))break;q.x=x;q.y=y;acidHit(T2,x,y,'est projeté dans')}
+  if(T2[0]==='p')delete PATH[T2[1]];q.down=1;addLog(`${eName(e)} donne un coup de bouclier : ${eName(T2)} recule de ${m} case(s) et tombe à terre.`)}
+async function trollTurn(e,c,o,tg){const ms=monStats(o.t,o.lv),r=ms.mr,ai=ms.ai,me=eName(e),P=x=>eObj(x),end=()=>aiEnd(e,c),t=tilesOf(o);
+  const here=entsIn(c.f,c.rx,c.ry),allies=here.filter(x=>!same(x,e)&&eAlive(x)&&eSide(x)===eSide(e)),adj=()=>tg.filter(x=>eAlive(x)&&cheb(P(x),o)===1);
+  const forced=provTarget(e,tg)||(tg.find(x=>P(x).tg));
+  // cible : le troll force vise le groupe le plus dense ; le troll cuirassé, ce qui menace ses alliés
+  let target=forced||pickScore(e,o,tg,x=>ai==='troll_for'?2*tg.filter(y=>!same(x,y)&&cheb(P(x),P(y))<=2).length:(allies.some(a=>cheb(P(a),P(x))<=2)?4:0)+(allies.some(a=>eHalf(a)&&cheb(P(a),P(x))===1)?3:0));
+  let aoo=true,attackIt=true;const ct=adj();
+  if(!forced&&ct.length&&!ct.some(y=>same(y,target))){
+    if(ai==='troll_con'){target=ct[0];aiLog(`${me} — ne lâche pas l’adversaire au contact`)}
+    else{const d=die(6);if(d<=2){target=ct[0];aiLog(`${me} — 1d6 = ${d} : reste au contact`)}else if(d<=4){aoo=false;attackIt=false;addLog(`${me} se désengage.`);aiLog(`${me} — 1d6 = ${d} : désengagement`)}else aiLog(`${me} — 1d6 = ${d} : fonce et subit l'attaque d'opportunité`)}}
+  // lancer de rocher (une fois par combat) : un tireur ou lanceur de sorts hors d'atteinte ce tour
+  if(!o.rock&&c.act&&!adj().length){const far=tg.filter(x=>isShooter(x)&&cheb(P(x),o)<=5&&los(t,o.x,o.y,P(x).x,P(x).y)&&!planTo(e,P(x),c.pm,1).reach);
+    if(far.length&&aiRoll(me,'Lancer de rocher',0,14)){o.rock=1;c.act=0;attack(e,pickScore(e,o,far,null,'rocher'),{roll:rollDice(2,8),dbx:Math.floor(ms.F/4),verb:'lance un rocher sur'});return end()}}
+  // charge (troll force), gratuite
+  if(ai==='troll_for'&&!c.chg&&cheb(P(target),o)>1){const add=[3,4,4,5,5][r-1];if(!planTo(e,P(target),c.pm,1).reach&&planTo(e,P(target),c.pm+add,1).reach&&aiRoll(me,'Charge',0,6)){c.pm+=add;c.chg=1;c.chgD=[0,0,2,2,3][r-1];c.chgSafe=r>=5;addLog(`${me} charge (+${add} PM) !`)}}
+  if(cheb(P(target),o)>1){const pl=planTo(e,P(target),c.pm,1);if(!await entMove(e,pl.steps,aoo))return end()}
+  if(S.G.cb!==c||!eAlive(e))return end();
+  if(ai==='troll_con'){
+    if(!o.par&&adj().length>=2&&aiRoll(me,'Parade',3*adj().length,14)){o.par={v:[3,4,4,5,5][r-1],t:2};addLog(`${me} se met en garde derrière son bouclier (−${o.par.v} au toucher des coups reçus).`)}
+    const rad=skVal('provocation','rad',r),inRad=tg.filter(x=>cheb(P(x),o)<=rad);
+    if(c.act&&inRad.length>=2&&!here.some(x=>{const q=eObj(x);return q&&q.prov&&q.prov.m===o.id})&&aiRoll(me,'Provocation',3*inRad.length,12)){c.act=0;let k=0;
+      for(const x of inRad){const sx=eSheet(x),con=sx?car(sx,'con'):1;if(die(10)+ms.C+skVal('provocation','bon',r)>=con){P(x).prov={m:o.id,t:skVal('provocation','dur',r)};k++}}
+      addLog(`${me} rugit : ${k} adversaire(s) ne peuvent plus viser que lui.`);return end()}
+    const thr=adj().filter(x=>allies.some(a=>eHalf(a)&&cheb(P(a),P(x))===1));
+    if(c.act&&thr.length&&aiRoll(me,'Coup de bouclier',0,8)){c.act=0;shieldBash(e,thr[0]);return end()}}
+  if(!attackIt||!c.act)return end();
+  if(ai==='troll_for'){let best=null;for(const sd of ['N','S','O','E']){const h=bigSide(o,sd,tg);if(h.length>=2&&(!best||h.length>best.h.length))best={h}}
+    if(best&&aiRoll(me,'Balayage',4*best.h.length,12)){c.act=0;addLog(`${me} balaie tout devant lui !`);for(const x of best.h)if(eAlive(x))attack(e,x,{roll:rollDice(2,6),verb:'balaie'});return end()}}
+  const a2=adj();if(!a2.length)return end();if(!a2.some(x=>same(x,target)))target=a2[0];c.act=0;
+  if(ai==='troll_for'){const F=ms.F,ex=[Math.floor(F/2),Math.floor(F/2)+2,F,F+3,F+4][r-1];
+    if(aiRoll(me,'Coup puissant',7+ms.db+ex>=ePv(target)?5:0,12)){attack(e,target,{roll:rollDice(2,6),extra:ex,crit19:r>=5,verb:'écrase'});return end()}
+    attack(e,target,{roll:rollDice(2,6),verb:'frappe de sa massue'});return end()}
+  attack(e,target,{verb:'frappe de son marteau'});return end()}
+// ---- IA des créatures à fiche (rats pour l'instant) : cible au score + 1d6, règle du 1d6 au contact, placement, jets de compétences ----
+const aiLog=t=>{const L=S.G.ailog=S.G.ailog||[];L.push(String(t).slice(0,160));while(L.length>40)L.shift()};
+const eSk=(e,id)=>{const s=eSheet(e);if(s)return skR(s,id);const o=eObj(e);return o&&e[0]==='m'?((monStats(o.t,o.lv).sk||{})[id]|0):0};
+const eHalf=e=>{const s=eSheet(e),o=eObj(e);return s?s.pv<derive(s).pvMax/2:o.pv<o.mx/2};
+const ePv=e=>{const s=eSheet(e);return s?s.pv:eObj(e).pv};
+function aiRoll(who,lab,mod,dd){const r=die(20),ok=r+mod>=dd;aiLog(`${who} — ${lab} : ${r}${mod?(mod>0?' + ':' − ')+Math.abs(mod):''} = ${r+mod} ${ok?'≥':'<'} ${dd} → ${ok?'oui':'non'}`);return ok}
+function freeNear(e,cx,cy,dist,ref){const o=eObj(e),t=tilesOf(o),B=bodiesFor(e);let best=null;
+  for(let y=1;y<RH-1;y++)for(let x=1;x<RW-1;x++){if(Math.max(Math.abs(x-cx),Math.abs(y-cy))!==dist)continue;const i=y*RW+x;if(t[i]!==T.FLOOR||B.has(i))continue;
+    const r=x===o.x&&y===o.y?{cost:0,path:[]}:findPath(t,o.x,o.y,x,y,B);if(!r)continue;const sc=r.cost+(ref?ref(x,y):0);if(!best||sc<best.sc)best={x,y,sc,path:r.path}}
+  return best}
+async function creatureTurn(e,c,o,tg){
+  const ms=monStats(o.t,o.lv),ai=ms.ai,me=eName(e),P=x=>eObj(x),here=entsIn(c.f,c.rx,c.ry),sk=ms.sk||{};if(o.pp==null)o.pp=ms.pp||0;
+  if(ai==='mimique')return mimicTurn(e,c,o,tg);if(ai==='gob_dex'||ai==='orc_dex')return gobArcher(e,c,o,tg);if(ai==='troll_for'||ai==='troll_con')return trollTurn(e,c,o,tg);if(ai==='gob_sag')return gobChaman(e,c,o,tg);if(ai==='gob_int')return gobSorcier(e,c,o,tg);
+  const allies=here.filter(x=>!same(x,e)&&eAlive(x)&&eSide(x)===eSide(e));
+  const engaged=x=>allies.some(a=>cheb(P(a),P(x))===1);
+  const contact=tg.filter(x=>cheb(P(x),o)===1),cost=id=>ppCost(id,sk[id]);
+  const end=async()=>{if(S.G.cb!==c)return;changed();await sleep(350);const ce=curEnt();if(S.G.cb===c&&ce&&same(ce,e)){advance();changed()}};
+  // 1. cible : 20 − Défense, +4 sous la moitié de ses PV, +2 la plus proche, −3 s'il faut subir une attaque d'opportunité, bonus de spécialité, + 1d6
+  const forced=provTarget(e,tg)||(eSide(e)==='foe'?tg.find(x=>P(x).tg):null);let target=forced,scores=null;
+  if(!target){const dmin=Math.min(...tg.map(x=>cheb(P(x),o))),dmTop=Object.entries(c.dm||{}).sort((a,b)=>b[1]-a[1])[0];
+    const sc=x=>{let v=20-eDef(x);if(eHalf(x))v+=4;if(cheb(P(x),o)===dmin)v+=2;if(contact.length&&!contact.some(y=>same(x,y)))v-=3;
+      if(ai==='rat_for'&&engaged(x))v+=3;
+      if(ai==='orc_for'&&(((c.dt||{})[e.join('')]||{})[x.join('')]))v+=3;
+      if(ai==='gob_for'){if(allies.some(a=>['gob_dex','gob_sag','gob_int'].includes(monAi(a))&&cheb(P(a),P(x))===1))v+=4;if(engaged(x))v+=2}
+      if(ai==='rat_dex'&&engaged(x))v+=6;
+      if(ai==='rat_con'||ai==='orc_con'){if(allies.some(a=>eHalf(a)&&((c.hb||{})[a.join('')]||[]).includes(x.join(''))))v+=5;if(dmTop&&dmTop[0]===x.join(''))v+=3}
+      return v};
+    scores=tg.map(x=>{const b=sc(x),r=die(6);return {x,b,r,v:b+r}}).sort((a,b)=>b.v-a.v);target=scores[0].x;
+    aiLog(`${me} — cible : ${scores.slice(0,3).map(z=>`${eName(z.x)} ${z.b}+${z.r}=${z.v}`).join(' · ')}`)}
+  else aiLog(`${me} — cible imposée : ${eName(target)}`);
+  // 2. règle du 1d6 quand la cible choisie n'est pas l'adversaire au contact (pas sous provocation)
+  let aoo=true,attackIt=true;
+  if(!forced&&contact.length&&!contact.some(y=>same(y,target))){const r=ai==='orc_con'?1:die(6),w=scores?scores.find(z=>contact.some(y=>same(y,z.x))).x:contact[0];
+    if(r<=2){target=w;aiLog(`${me} — 1d6 = ${r} : reste au contact`)}
+    else if(r<=4){aoo=false;attackIt=false;addLog(`${me} se désengage vers ${eName(target)}.`);aiLog(`${me} — 1d6 = ${r} : désengagement`)}
+    else{addLog(`${me} fonce sur ${eName(target)} sans se soucier des coups.`);aiLog(`${me} — 1d6 = ${r} : fonce et subit l'attaque d'opportunité`)}}
+  let tp=P(target);const inR=()=>eAlive(target)&&cheb(P(target),o)===1;
+  // 3. placement selon la spécialité
+  if((ai==='rat_for'||ai==='orc_for')&&!inR()&&sk.charge&&!c.chg&&o.pp>=cost('charge')){const pl=planTo(e,tp,c.pm,1),add=skVal('charge','pm',sk.charge);
+    if(!pl.reach&&planTo(e,tp,c.pm+add,1).reach&&aiRoll(me,'Charge',o.pp<=cost('charge')?-4:0,6)){
+      o.pp-=cost('charge');c.pm+=add;c.chg=1;c.chgD=skVal('charge','dmg',sk.charge)||0;c.chgSafe=sk.charge>=5;addLog(`${me} charge (+${add} PM) !`)}}
+  if(ai==='rat_dex'&&attackIt&&!engaged(target)&&allies.length&&!inR()){
+    if(aiRoll(me,'Prise en tenaille (attendre)',0,10)){const spot=freeNear(e,tp.x,tp.y,2,(x,y)=>-Math.min(...allies.map(a=>cheb(P(a),{x,y})))*0);
+      if(spot){const pl=stepCost(spot.path,o);let k=0;while(k<pl.length&&pl[k]<=c.pm)k++;await entMove(e,spot.path.slice(0,k),aoo)}
+      addLog(`${me} tourne autour de ${eName(target)}, à l’affût.`);return end()}}
+  if(ai==='rat_con'||ai==='orc_con'){const w=(ai==='orc_con'?allies.filter(a=>['gob_dex','orc_dex'].includes(monAi(a))&&tg.some(x=>cheb(P(x),P(a))<=2)):[]).concat(allies.filter(a=>eHalf(a)).sort((a,b)=>ePv(a)-ePv(b)))[0];
+    if(w&&!forced&&aiRoll(me,'Interposition',0,8)){const wo=P(w),near=tg.slice().sort((a,b)=>cheb(P(a),wo)-cheb(P(b),wo))[0],no=P(near);
+      const spot=freeNear(e,wo.x,wo.y,1,(x,y)=>3*cheb({x,y},no));
+      if(spot){const pl=stepCost(spot.path,o);let k=0;while(k<pl.length&&pl[k]<=c.pm)k++;if(!await entMove(e,spot.path.slice(0,k),aoo))return end();addLog(`${me} s’interpose devant ${eName(w)}.`)}
+      const adj=tg.filter(x=>cheb(P(x),o)===1);if(!adj.some(x=>same(x,target))&&adj.length)target=adj.includes(near)?near:adj[0];tp=P(target)}}
+  // déplacement vers la cible
+  if(!inR()){const pl=planTo(e,tp,c.pm,1);if(!await entMove(e,pl.steps,aoo))return end()}
+  if(S.G.cb!==c||!eAlive(e))return end();
+  // 4. compétences (1d20 + modificateurs ≥ seuil), puis 5. attaque simple
+  if((ai==='rat_con'||ai==='orc_con')&&sk.provocation&&c.act&&o.pp>=cost('provocation')&&!here.some(x=>{const q=eObj(x);return q&&q.prov&&q.prov.m===o.id})){
+    const rad=skVal('provocation','rad',sk.provocation),inRad=tg.filter(x=>cheb(P(x),o)<=rad),hurtAlly=allies.some(a=>eHalf(a));
+    if(inRad.length&&aiRoll(me,'Provocation',3*inRad.length+(hurtAlly?5:0),15)){o.pp-=cost('provocation');c.act=0;let k=0;
+      for(const x of inRad){const sx=eSheet(x),con=sx?car(sx,'con'):1,t=die(10)+ms.C+skVal('provocation','bon',sk.provocation);
+        if(t>=con){P(x).prov={m:o.id,t:skVal('provocation','dur',sk.provocation)};k++}}
+      addLog(`${me} pousse un cri strident : ${k} adversaire(s) ne peuvent plus viser que lui.`);return end()}}
+  if((ai==='gob_for'||ai==='orc_con')&&sk.parade&&!o.par&&o.pp>=cost('parade')){const n=tg.filter(x=>cheb(P(x),o)===1).length;
+    if(n&&aiRoll(me,'Parade',3*n-(o.pp<=cost('parade')?4:0),14)){o.pp-=cost('parade');o.par={v:skVal('parade','pen',sk.parade),t:Math.max(1,Math.floor(ms.W/2))+skVal('parade','durB',sk.parade)};addLog(`${me} se met en garde (−${o.par.v} au toucher des coups reçus).`)}}
+  if(!attackIt||!c.act||!inR())return end();
+  c.act=0;
+  if(ai==='orc_for'&&sk.tourbillon&&o.pp>=cost('tourbillon')){const adj=tg.filter(x=>eAlive(x)&&cheb(P(x),o)===1);
+    if(adj.length>=2&&aiRoll(me,'Tourbillon',4*adj.length,14)){const r=sk.tourbillon,F=ms.F;o.pp-=cost('tourbillon');addLog(`${me} tournoie !`);for(const x of adj)attack(e,x,{extra:[Math.floor(F/2),Math.floor(F/2)+1,Math.floor(F/2)+2,Math.floor(F/2)+3,F][r-1],verb:'balaie'});return end()}}
+  if((ai==='rat_for'||ai==='gob_for'||ai==='orc_for')&&sk.coup_puissant&&o.pp>=cost('coup_puissant')){const r=sk.coup_puissant,F=ms.F,ex=[Math.floor(F/2),Math.floor(F/2)+2,F,F+3,F+4][r-1];
+    const avg=(ms.d+1)/2+ms.db+ex,mod=(avg>=ePv(target)?5:0)+(eHalf(target)?3:0)+(o.pp>=2*cost('coup_puissant')?2:0)-(o.pp<=cost('coup_puissant')?4:0);
+    if(aiRoll(me,'Coup puissant',mod+(ai==='orc_for'&&o.pv<o.mx/2?4:0),ai==='orc_for'?12:14)){o.pp-=cost('coup_puissant');attack(e,target,{extra:ex,crit19:r>=5,verb:ai.startsWith('rat')?'mord violemment':'assène un coup puissant à'});return end()}}
+  if(ai==='rat_dex'&&sk.attaque_sournoise&&engaged(target)&&o.pp>=cost('attaque_sournoise')&&aiRoll(me,'Attaque sournoise',0,5)){const r=sk.attaque_sournoise;
+    let ex=[0,2,0,2,0][r-1];for(let i=0;i<[2,2,3,3,4][r-1];i++)ex+=die(6);o.pp-=cost('attaque_sournoise');attack(e,target,{extra:ex,verb:'frappe en traître'});return end()}
+  attack(e,target,{verb:ai.startsWith('rat')?'mord':ai==='orc_for'?'tranche':'frappe'});return end()}
 // comportement commun aux créatures, ennemis et alliés
 async function aiTurn(e){
   const c=S.G.cb;if(!c||!eAlive(e)){advance();return changed()}
   const o=eObj(e),pm=c.pm,rg=eRg(e),here=entsIn(c.f,c.rx,c.ry),tg=opponents(e,here);
   if(!tg.length){advance();return changed()}
+  if(e[0]==='m'&&monStats(o.t,o.lv).ai)return creatureTurn(e,c,o,tg);
   if(rg>1)return aiRanged(e,c,o,pm,rg,tg);
   const P=x=>eObj(x),low=a=>a.slice().sort((a,b)=>eDef(a)-eDef(b))[0],reach=x=>planTo(e,P(x),pm,rg).reach;
   const contact=tg.filter(x=>cheb(P(x),o)===1);let target=null,attackIt=true,aoo=true;
-  const marked=eSide(e)==='foe'?tg.find(x=>P(x).tg):null;
-  if(marked&&(cheb(P(marked),o)<=rg&&(rg<=1||los(tilesOf(o),o.x,o.y,P(marked).x,P(marked).y))||reach(marked)))target=marked;
-  else if(rg>1){const inR=tg.filter(x=>cheb(P(x),o)<=rg&&los(tilesOf(o),o.x,o.y,P(x).x,P(x).y));target=inR.length?low(inR):(tg.filter(reach).length?low(tg.filter(reach)):tg.slice().sort((a,b)=>cheb(P(a),o)-cheb(P(b),o))[0])}
+  const marked=provTarget(e,tg)||(eSide(e)==='foe'?tg.find(x=>P(x).tg):null);
+  if(marked&&(inRg(P(marked),o,rg)&&(rg<=1||los(tilesOf(o),o.x,o.y,P(marked).x,P(marked).y))||reach(marked)))target=marked;
+  else if(rg>1){const inR=tg.filter(x=>inRg(P(x),o,rg)&&los(tilesOf(o),o.x,o.y,P(x).x,P(x).y));target=inR.length?low(inR):(tg.filter(reach).length?low(tg.filter(reach)):tg.slice().sort((a,b)=>cheb(P(a),o)-cheb(P(b),o))[0])}
   else if(contact.length){const w=low(contact),far=tg.filter(x=>!contact.some(y=>same(x,y))&&eDef(x)<=eDef(w)-5&&reach(x));
     if(far.length){const r=die(6),f2=low(far);
       if(r<=2)target=w;else if(r<=4){target=f2;attackIt=false;aoo=false;addLog(`${eName(e)} se désengage vers ${eName(f2)}.`)}else{target=f2;addLog(`${eName(e)} fonce sur ${eName(f2)} sans se soucier des coups.`)}}
     else target=w}
   else{const r2=tg.filter(reach);target=r2.length?low(r2):tg.slice().sort((a,b)=>cheb(P(a),o)-cheb(P(b),o))[0]}
-  const tp=P(target),inR=()=>cheb(tp,o)<=rg&&(rg<=1||cheb(tp,o)<=1||los(tilesOf(o),o.x,o.y,tp.x,tp.y));
+  const tp=P(target),inR=()=>inRg(tp,o,rg)&&(rg<=1||cheb(tp,o)<=1||los(tilesOf(o),o.x,o.y,tp.x,tp.y));
   if(!inR()){const pl=planTo(e,tp,pm,rg);if(!await entMove(e,pl.steps,aoo)){if(S.G.cb===c){advance();changed()}return}}
   if(S.G.cb!==c)return;
   if(attackIt&&eAlive(e)&&eAlive(target)&&inR())attack(e,target,{verb:rg>1?'touche à distance':'frappe'});
@@ -477,13 +831,16 @@ async function aiTurn(e){
 function selfOptions(n){const p=pjOf(n),s=sh(n);if(!p||!p.on||s.ko||!s.ok)return [];const out=[],c=S.G.cb,fight=inCbt(p);
   if(fight){if(!isCur(n))return [];
     if(c.act)out.push({v:'dash',label:'+5 PM (action)'},{v:'dis',label:'Désengagement (action)'});
-    for(const id of ['parade','charge','benediction']){if(!s.sk[id])continue;const cst=ppCost(id);if(s.pp<cst)continue;
-      if(id==='benediction'&&!c.act)continue;if(id==='charge'&&c.chg)continue;
-      out.push({v:'sk:'+id,label:`${SKILLS[id].nom} (${cst} PP${id==='benediction'?', action':''})`})}
+    if(c.act&&s.unl)out.push({v:'reload',label:'Recharger l’arbalète (action)'});
+    for(const id in skAll(s)){const K=SKILLS[id],r=skR(s,id);if(!K||!r)continue;const cst=skPP(s,id);if(s.pp<cst||usesLeft(s,id)<=0)continue;
+      const self=K.k==='soi'||(id==='bouclier_arcanique'&&r>=5);if(!self||id==='detection')continue;
+      if(id==='charge'&&c.chg)continue;if(K.bonus?!c.bon:(!K.free&&!c.act))continue;
+      if(id==='tourbillon'&&!meleeFoes(['p',n]).length)continue;
+      out.push({v:'sk:'+id,label:`${K.nom} R${r} (${cst?cst+' PP':'gratuit'}${K.free?'':K.bonus?', action bonus':', action'}${K.uses?', reste '+usesLeft(s,id):''})`})}
     s.bag.forEach((id,i)=>{if(ITEMS[id].slot==='sac'&&c.bon)out.push({v:'use:'+i,label:`${ITEMS[id].nom} (action bonus)`})});
     out.push({v:'end',label:'Fin du tour'});
   }else{
-    for(const id of ['detection','perception','discretion']){if(!s.sk[id])continue;const cst=ppCost(id);if(s.pp>=cst)out.push({v:'sk:'+id,label:`${SKILLS[id].nom} (${cst} PP)`})}
+    for(const id of ['detection','discretion','endurance']){if(!skR(s,id)||usesLeft(s,id)<=0)continue;const cst=skPP(s,id);if(s.pp>=cst)out.push({v:'sk:'+id,label:`${SKILLS[id].nom} R${skR(s,id)} (${cst?cst+' PP':'gratuit'})`})}
     const near=groundNear(p);if(near.length&&!foeAlive(p.f,p.rx,p.ry))out.push({v:'take',label:`Ramasser (${near.length})`});
     s.bag.forEach((id,i)=>{if(ITEMS[id].slot==='sac')out.push({v:'use:'+i,label:ITEMS[id].nom})});
   }
@@ -496,11 +853,18 @@ function options(n,t){
   const foe=T2&&(eSide(T2)==='foe'||eSide(T2)==='neutre')&&T2[0]!=='p';
   if(foe){
     // arme à distance : si un ennemi est au contact, on doit viser un ennemi au contact (avec désavantage)
-    const mf=dv.rg>1?meleeFoes(['p',n]):[],mustMelee=mf.length>0&&d!==1;
-    if(fight&&act){if(inRange(p,pos,dv.rg)&&!mustMelee)out.push({v:'attack',label:`Attaquer (${dv.wName})${mf.length?' — désavantage':''}`});
-      for(const id in s.sk){const K=SKILLS[id];if(K.k!=='attaque')continue;const cst=ppCost(id),rg=K.rg||(id==='coup_puissant'?1:dv.rg);
-        if(s.pp>=cst&&inRange(p,pos,rg))out.push({v:'sk:'+id,label:`${K.nom}${cst?' ('+cst+' PP)':''}`})}
-      if(d===1)out.push({v:'push',label:'Pousser (test FOR)'})}
+    const shoot=dv.rg>1&&!dv.jet&&!dv.reach,mf=shoot?meleeFoes(['p',n]):[],mustMelee=mf.length>0&&d!==1,unl=dv.reload&&s.unl;
+    const pvk=provEnt(p);if(pvk&&!same(T2,pvk)&&fight)return out;
+    if(fight&&isCur(n)){
+      if(act&&inRange(p,pos,dv.rg)&&!mustMelee&&!unl)out.push({v:'attack',label:`Attaquer (${dv.wName})${mf.length?' — désavantage':''}${dv.reach&&cheb(p,{x:pos[0],y:pos[1]})>1?' — allonge, −2 dégâts':''}`});
+      for(const id in skAll(s)){const K=SKILLS[id],r=skR(s,id);if(!K||!r||K.k!=='attaque')continue;const cst=skPP(s,id);if(s.pp<cst||usesLeft(s,id)<=0)continue;
+        if(K.extra?c.fb:!act)continue;
+        const rg=K.melee?1:K.rg?skVal(id,'rg',r):dv.rg;if(!K.spell&&(mustMelee||unl))continue;
+        if(id==='attaque_sournoise'&&!sneakOK(n,T2))continue;
+        if(inRange(p,pos,rg))out.push({v:'sk:'+id,label:`${K.nom} R${r}${cst?' ('+cst+' PP)':''}${K.uses?' · reste '+usesLeft(s,id):''}${K.extra?' (sans action)':''}`})}
+      const RL=c.rel;if(RL&&RL.n===n&&SKILLS[RL.id].k==='attaque'&&RL.ex!==T2.join('')&&inRange(p,pos,skVal(RL.id,'rg',RL.r)))out.push({v:'rel',label:`${SKILLS[RL.id].nom} R${RL.r} (relance gratuite)`});
+      if(act&&d===1)out.push({v:'push',label:'Pousser (test FOR)'});
+      if(act&&d===1&&dv.kick)out.push({v:'kick',label:'Coup de pied au cul (3 cases)'})}
     if(!fight&&(!eActive(T2)||eSide(T2)==='neutre'))out.push({v:'wake',label:eSide(T2)==='neutre'?'Attaquer (il devient hostile)':'Attaquer (déclenche le combat)'});
   }
   if(t.k==='pj'||(t.k==='npc'&&eSide(T2)==='pj')){const ts=eSheet(T2),self=t.k==='pj'&&t.n===n;
@@ -509,23 +873,39 @@ function options(n,t){
       if(canStand(p,p.x-dx,p.y-dy,ex))out.push({v:'pull',label:'Tirer'});
       out.push({v:'swap',label:'Échanger les places'});
       if(ts.ko)out.push({v:'aid',label:`Aide (SAG, DD ${10+S.G.rest.d})`})}
-    if(!self&&d<=1&&ts.ko&&(!fight||(isCur(n)&&c.bon)))s.bag.forEach((id,i)=>{const it=ITEMS[id];if(it.pv||it.resu)out.push({v:'give:'+i,label:`Donner : ${it.nom}`})});
-    for(const id of ['soin','bouclier_arcanique']){const K=SKILLS[id];if(!s.sk[id]||d>K.rg||s.pp<ppCost(id))continue;
-      if(fight?act:!!K.expl)out.push({v:'sk:'+id,label:`${K.nom} (${ppCost(id)} PP)`})}
+    if(!self&&d<=1&&ts.ko&&(!fight||(isCur(n)&&c.bon)))s.bag.forEach((id,i)=>{const it=ITEMS[id];if(it.pv)out.push({v:'give:'+i,label:`Donner : ${it.nom}`})});
+    for(const id of ['soin','bouclier_arcanique','benediction']){const K=SKILLS[id],r=skR(s,id);if(!r||(id==='bouclier_arcanique'&&r>=5))continue;
+      const rg=skVal(id,'rg',r);if(s.pp<skPP(s,id)||!inRange(p,pos,rg))continue;
+      if(fight?act:!!K.expl)out.push({v:'sk:'+id,label:`${K.nom} R${r} (${skPP(s,id)} PP)`})}
+    const RL=c&&c.rel;if(fight&&RL&&RL.n===n&&SKILLS[RL.id].k==='soutien'&&RL.ex!==T2.join('')&&inRange(p,pos,skVal(RL.id,'rg',RL.r)))out.push({v:'rel',label:`${SKILLS[RL.id].nom} R${RL.r} (relance gratuite)`});
   }
   if(t.k==='stele'&&d===1)out.push({v:'read',label:'Déchiffrer la stèle'});
+  if(t.k==='cof'){const k=S.G.cof.find(q=>q.id===t.id);if(k&&!k.open&&!fight){if(d===1)out.push({v:'openc',label:'Ouvrir le coffre'});if(d<=1)out.push({v:'hitc',label:'Frapper le coffre'})}}
   if(t.k==='pillar'&&d===1)out.push({v:'search',label:'Fouiller le pilier'});
   if(t.k==='guard'&&d===1&&!fight)out.push({v:'talk',label:'Parler'});
   if(t.k==='shop'&&d===1&&!fight)out.push({v:'shop',label:'Commercer'});
   if(t.k==='tav'&&d===1&&!fight&&!p.mc)out.push({v:'hire',label:freeSlot()?'Engager un mercenaire (gratuit)':'Engager un mercenaire (aucune place libre)'});
   if(t.k==='gd'&&d<=1&&!fight&&!foeAlive(p.f,p.rx,p.ry))out.push({v:'take1',label:'Ramasser'});
+  if(t.k==='cell'){const pvk=provEnt(p);for(const id in skAll(s)){const K=SKILLS[id],r=skR(s,id),z=K&&zoneOf(id,r);if(!z)continue;
+    if(pvk&&fight&&K.k==='attaque'&&cheb(eObj(pvk),{x:pos[0],y:pos[1]})>(z-1)/2)continue;
+    if(s.pp<skPP(s,id)||usesLeft(s,id)<=0)continue;if(fight?!act:!K.expl)continue;
+    if(inRange(p,pos,skVal(id,'rg',r)))out.push({v:'sk:'+id,label:`${K.nom} R${r} (zone ${z} × ${z})`})}}
   return out}
 function useAct(n){const c=S.G.cb;if(c&&inCbt(pjOf(n))){if(!isCur(n)||!c.act)return fail('Action déjà utilisée ce tour.');c.act=0}return true}
 const tgtEnt=t=>t.k==='mon'?['m',t.id]:t.k==='npc'?['n',t.id]:['p',t.n];
+const nm0=n=>pname(n);
+// coup de pied au cul (bottes) : repousse la cible de 3 cases sans test ; 1 dégât par case non parcourue en cas de choc, aussi pour la créature heurtée
+function kick(n,E2){const p=pjOf(n),q=eObj(E2);if(!q)return;if(q.sz>1){addLog(`${eName(E2)} est bien trop massif pour être repoussé.`);return}const dx=Math.sign(q.x-p.x),dy=Math.sign(q.y-p.y),t=tilesOf(p);let moved=0,hitE=null;
+  for(;moved<3;moved++){const x=q.x+dx,y=q.y+dy;if(x<1||y<1||x>=RW-1||y>=RH-1||t[y*RW+x]!==T.FLOOR)break;
+    const other=entsIn(p.f,p.rx,p.ry).find(e=>!same(e,E2)&&eAlive(e)&&eObj(e).x===x&&eObj(e).y===y);if(other){hitE=other;break}
+    if(bodies(p.f,p.rx,p.ry).has(y*RW+x))break;q.x=x;q.y=y}
+  if(E2[0]==='p')delete PATH[E2[1]];const lost=3-moved;
+  addLog(`${pname(n)} envoie un coup de pied à ${eName(E2)}, qui recule de ${moved} case(s)${lost?' et heurte '+(hitE?eName(hitE):'un obstacle'):''}.`);
+  if(lost){hurt(E2,lost,['p',n]);if(hitE&&eAlive(hitE))hurt(hitE,lost,['p',n])}}
 function forcedOK(n,t){const E2=tgtEnt(t),s2=eSheet(E2);
   const a=car(sh(n),'for')+die(10),b=(s2?car(s2,'con'):4+2*eObj(E2).lv)+die(10);
   addLog(`Test de force : ${a} contre ${b} — ${a>=b?'réussi':'raté'}.`);return a>=b}
-function doForced(n,v,t){const p=pjOf(n),E2=tgtEnt(t),q=eObj(E2);const dx=q.x-p.x,dy=q.y-p.y;
+function doForced(n,v,t){const p=pjOf(n),E2=tgtEnt(t),q=eObj(E2);if(q.sz>1)return fail('Cette créature est bien trop massive.');const dx=q.x-p.x,dy=q.y-p.y;
   delete PATH[n];if(t.k==='pj')delete PATH[q.n];const ex=t.k==='pj'?[n,q.n]:[n];
   if(v==='push'){if(!canStand(p,q.x+dx,q.y+dy,ex))return fail('Pas de place derrière la cible.');q.x+=dx;q.y+=dy;addLog(`${pname(n)} pousse ${eName(E2)}.`)}
   else if(v==='pull'){const ox=p.x,oy=p.y;p.x-=dx;p.y-=dy;q.x=ox;q.y=oy;addLog(`${pname(n)} tire ${eName(E2)} vers lui.`)}
@@ -538,7 +918,7 @@ function doAct(n,v,t){
   if(!s.ok){fail('Crée d’abord ton personnage (bouton Fiche).');return changed()}
   if(t){if(!options(n,t).some(o=>o.v===v)){fail('Action impossible d’ici.');return changed()}}
   else if(!selfOptions(n).some(o=>o.v===v)){fail('Action impossible maintenant.');return changed()}
-  const c=S.G.cb,W=car(s,'sag'),E2=t&&['mon','npc','pj'].includes(t.k)?tgtEnt(t):null;
+  const c=S.G.cb,W=car(s,'sag'),E2=t&&['mon','npc','pj'].includes(t.k)?tgtEnt(t):null,ZC=t&&t.k==='cell'?{f:p.f,rx:p.rx,ry:p.ry,x:t.x,y:t.y}:null;
   if(v==='push'||v==='pull'||v==='swap'){if(!useAct(n))return changed();
     if(t.k==='pj'){const q=pjOf(t.n),qs=sh(t.n);if(qs.ko||!q.peer||q.ctl)doForced(n,v,t);else{S.G.ask={a:n,b:t.n,v};addLog(`${pname(n)} veut ${v==='push'?'pousser':v==='pull'?'tirer':'échanger avec'} ${pname(t.n)}…`)}}
     else if(t.k==='npc'&&eSide(E2)==='pj')doForced(n,v,t);
@@ -554,6 +934,8 @@ function doAct(n,v,t){
     else addLog(`${pname(n)} fouille le pilier : rien.`)}
   else if(v==='talk')gate(n,S.D.links[t.l]);
   else if(v==='shop')openShop(n);
+  else if(v==='reload'){if(!useAct(n))return changed();delete s.unl;addLog(`${pname(n)} recharge son arbalète.`)}
+  else if(v==='kick'){if(!useAct(n))return changed();kick(n,E2)}
   else if(v==='dash'){useAct(n);c.pm+=5;addLog(`${pname(n)} se précipite (+5 PM).`)}
   else if(v==='dis'){useAct(n);c.dis=1;addLog(`${pname(n)} se désengage : pas d’attaque d’opportunité ce tour.`)}
   else if(v==='end'){addLog(`${pname(n)} termine son tour.`);advance()}
@@ -562,32 +944,73 @@ function doAct(n,v,t){
   else if(v==='hire')hireMerc(n);
   else if(v==='take'){for(const g of groundNear(p))take(n,g)}
   else if(v==='take1'){const g=S.G.gd.find(q=>q.id===t.id);if(g)take(n,g)}
-  else if(v.startsWith('sk:')){const id=v.slice(3),K=SKILLS[id],cst=ppCost(id);if(!K||!s.sk[id]||s.pp<cst)return;
-    const fightNow=inCbt(p),needAct=fightNow&&!['parade','charge'].includes(id);if(needAct&&!useAct(n))return changed();s.pp-=cst;if(id!=='discretion')delete s.bf.hid;
-    const dur=Math.max(1,Math.floor(W/2)),A=['p',n];
-    if(id==='coup_puissant')attack(A,E2,{extra:Math.floor(car(s,'for')/2),verb:'assène un coup puissant à'});
-    else if(id==='frappe_precise')attack(A,E2,{hit:3,verb:'porte une frappe précise à'});
-    else if(id==='trait_magique')attack(A,E2,{auto:1,spell:1,flat:Math.max(1,Math.floor(car(s,'int')/4))+derive(s).intB,verb:'lance un trait magique sur'});
-    else if(id==='trait_feu')attack(A,E2,{useInt:1,dice:6,verb:'embrase',spell:1});
-    else if(id==='apaisement'){const o=eObj(E2),lv=E2[0]==='m'?o.lv:o.s.lv,r=die(20)+W;if(r>=10+lv){o.calm=Math.max(1,Math.floor(W/4));addLog(`${pname(n)} apaise ${eName(E2)} pour ${o.calm} tour(s).`)}else addLog(`${eName(E2)} ne se laisse pas apaiser (${r} contre ${10+lv}).`)}
-    else if(id==='soin'){const qs=eSheet(E2),dq=derive(qs),h=2+Math.floor(W/2);qs.pv=Math.min(dq.pvMax,qs.pv+h);if(qs.ko&&qs.pv>0)qs.ko=0;addLog(`${pname(n)} soigne ${eName(E2)} (+${h} PV).`)}
-    else if(id==='bouclier_arcanique'){eSheet(E2).bf.bou=dur;addLog(`${pname(n)} protège ${eName(E2)} : +2 en Défense pendant ${dur} tour(s).`)}
-    else if(id==='benediction'){for(const e of entsIn(p.f,p.rx,p.ry))if(eSide(e)==='pj'&&eSheet(e))eSheet(e).bf.ben=dur;addLog(`${pname(n)} bénit le groupe : +2 au toucher pendant ${dur} tour(s).`)}
-    else if(id==='parade'){s.bf.par=dur;addLog(`${pname(n)} se met en garde : −3 au toucher des coups reçus pendant ${dur} tour(s).`)}
-    else if(id==='charge'){c.pm+=3;c.chg=1;addLog(`${pname(n)} charge (+3 PM).`)}
-    else if(id==='detection'){const room=roomOf(p.f,p.rx,p.ry),k=`${p.f},${p.rx},${p.ry}`;if(!S.G.rev.includes(k))S.G.rev.push(k);
-      addLog(room.lever&&!opened(S.D.links[room.lever.link])?`${pname(n)} sent un mécanisme dans l’un des piliers… il apparaît maintenant.`:`${pname(n)} ne détecte rien de caché ici.`)}
-    else if(id==='perception'){const f=S.D.floors[p.f],seen=[];
-      for(const o of f.rooms){const dd=Math.abs(o.x-p.rx)+Math.abs(o.y-p.ry);if(!dd||dd>2)continue;const its=o.items.filter(i=>S.D.items[i].type==='stele'||!S.G.tk.includes(i));
-        if(its.length){const dir=(o.y<p.ry?'nord':o.y>p.ry?'sud':'')+(o.x<p.rx?'-ouest':o.x>p.rx?'-est':'');seen.push(`${its.length} objet(s) au ${dir.replace(/^-/,'')} (${dd} salle${dd>1?'s':''})`)}}
-      addLog(seen.length?`${pname(n)} perçoit : ${seen.join(' ; ')}.`:`${pname(n)} ne perçoit rien d’intéressant alentour.`)}
-    else if(id==='discretion'){s.bf.hid=1;addLog(`${pname(n)} se fond dans l’ombre.`)}}
+  else if(v==='openc'||v==='hitc'){const k=S.G.cof.find(q=>q.id===t.id);if(k)openChest(n,k,v==='openc')}
+  else if(v.startsWith('sk:')||v==='rel'){let id,r,free=false;
+    if(v==='rel'){const RL=c&&c.rel;if(!RL||RL.n!==n)return;id=RL.id;r=RL.r;free=true;c.rel=null}else{id=v.slice(3);r=skR(s,id)}
+    const K=SKILLS[id];if(!K||!r)return;const cst=free?0:ppCost(id,r);if(s.pp<cst)return fail('Pas assez de PP.');
+    if(!free&&usesLeft(s,id)<=0)return fail('Plus d’utilisation avant le prochain repos.');
+    if(inCbt(p)&&!free){if(K.bonus){if(!c.bon)return fail('Action bonus déjà utilisée.');c.bon=0}
+      else if(K.extra){if(c.fb)return fail('Déjà utilisée ce tour.');c.fb=1}
+      else if(!K.free&&!useAct(n))return changed()}
+    s.pp-=cst;if(!free&&skObj(s,id)){s.use=s.use||{};s.use['o:'+id]=1;addLog(`${nm0(n)} utilise le pouvoir de son objet : ${K.nom} rang ${r}.`)}else if(K.uses&&!free){s.use=s.use||{};s.use[id]=(s.use[id]||0)+1}
+    HEALER=['p',n];try{doSkill(n,id,r,E2,ZC)}finally{HEALER=null}}
   changed();
 }
+// ---- effets des compétences (rang r) ----
+const fl=Math.floor;
+function healEnt(e,h,by,quiet){const q=eSheet(e);if(!q)return;const d=derive(q),was=q.ko,pv0=q.pv;q.pv=Math.min(d.pvMax,q.pv+h);
+  if(HEALER&&S.G.cb){const cb=S.G.cb,k=HEALER.join('');cb.heal=cb.heal||{};cb.heal[k]=(cb.heal[k]||0)+(q.pv-pv0)}if(q.ko&&q.pv>0)q.ko=0;
+  if(!quiet||was)addLog(`${by?by+' soigne ':''}${eName(e)}${by?'':' récupère'} (+${h} PV)${was&&!q.ko?', qui se relève':''}.`)}
+// entités dans une zone carrée (taille 3 ou 5) centrée sur une entité ou sur une case {f,rx,ry,x,y}
+function zoneEnts(E,size){const o=Array.isArray(E)?eObj(E):E,h=(size-1)/2;return entsIn(o.f,o.rx,o.ry).filter(x=>cheb(eObj(x),o)<=h)}
+// sorts de zone : ils visent une case (taille du carré, 0 si la compétence n'a pas de zone à ce rang)
+const zoneOf=(id,r)=>id==='boule_feu'?skVal(id,'zone',r):(r>=5&&(id==='soin'||id==='benediction'||id==='apaisement'))?3:0;
+const sneakOK=(n,T)=>{const s=sh(n);if(s.bf.hid)return true;const o=eObj(T);return entsIn(o.f,o.rx,o.ry).some(x=>eSide(x)==='pj'&&!same(x,['p',n])&&eAlive(x)&&cheb(eObj(x),o)===1)};
+const creatureSag=E=>{const q=eSheet(E);return q?car(q,'sag'):1},creatureCon=E=>{const q=eSheet(E);return q?car(q,'con'):monStats(eObj(E).t,eObj(E).lv).C};
+function calmTry(n,E,r){const s=sh(n),W=car(s,'sag'),o=eObj(E),t=die(10)+fl(W/2)+skVal('apaisement','bon',r),dd=creatureSag(E);
+  if(t>=dd){o.calm=Math.max(1,fl(W/4));addLog(`${pname(n)} apaise ${eName(E)} pour ${o.calm} tour(s) (${t} contre ${dd}).`)}else addLog(`${eName(E)} ne se laisse pas apaiser (${t} contre ${dd}).`)}
+function doSkill(n,id,r,E2,ZC){const Z=ZC||E2;const s=sh(n),p=pjOf(n),c=S.G.cb,F=car(s,'for'),I=car(s,'int'),W=car(s,'sag'),C=car(s,'con'),A=['p',n],nm=pname(n),
+    dur=Math.max(1,fl(W/2)),V=k=>skVal(id,k,r),dv=derive(s),ally=x=>eSide(x)==='pj';
+  switch(id){
+  case 'coup_puissant':attack(A,E2,{extra:[fl(F/2),fl(F/2)+2,F,F+3,F+4][r-1],crit19:r>=5,verb:'assène un coup puissant à'});break;
+  case 'frappe_precise':attack(A,E2,{hit:V('hit'),extra:V('dmg'),crit19:r>=5,verb:'porte une frappe précise à'});break;
+  case 'frappe_bonus':attack(A,E2,{verb:'enchaîne une frappe sur'});break;
+  case 'attaque_sournoise':{let ex=[0,2,0,2,0][r-1];for(let i=0;i<[2,2,3,3,4][r-1];i++)ex+=die(6);attack(A,E2,{extra:ex,verb:'frappe en traître'});break}
+  case 'trait_magique':attack(A,E2,{spell:1,flat:Math.max(1,[fl(I/4),fl(I/4)+1,fl(I/3),fl(I/3)+2,fl(I/3)+2][r-1])+dv.intB,verb:'lance un trait magique sur'});
+    if(r>=5&&c){c.rel={n,id,r:4,ex:''};addLog(`${nm} peut lancer un second trait magique (gratuit).`)}break;
+  case 'trait_feu':{const [k,dd]=V('dice');let dm=fl(I/2)+dv.intB;for(let i=0;i<k;i++)dm+=die(dd);attack(A,E2,{spell:1,flat:dm,fire:1,verb:'embrase'});
+    if(r>=5&&eAlive(E2)){eObj(E2).brn=2;addLog(`${eName(E2)} prend feu.`)}break}
+  case 'boule_feu':{const [k,dd]=V('dice');let dm=fl(I/2)+dv.intB;for(let i=0;i<k;i++)dm+=die(dd);addLog(`${nm} lance une boule de feu !`);
+    for(const x of zoneEnts(Z,V('zone')))if(eAlive(x))attack(A,x,{spell:1,flat:dm,fire:1,verb:'brûle'});break}
+  case 'apaisement':if(E2)calmTry(n,E2,r);if(r>=5){for(const x of zoneEnts(Z,3))if(!(E2&&same(x,E2))&&eSide(x)==='foe'&&eAlive(x))calmTry(n,x,r)}
+    else if(r>=3&&c){c.rel={n,id,r:2,ex:E2.join('')};addLog(`${nm} peut apaiser une seconde cible (gratuit).`)}break;
+  case 'soin':{const h=[2+fl(W/2),4+fl(W/2),4+die(4)+fl(W/2),4+die(8)+fl(W/2),4+die(8)+W][r-1]+dv.intB;const tg=r>=5?zoneEnts(Z,3).filter(ally):[E2];if(!tg.length)addLog(`${nm} lance un soin, mais aucun allié n’est dans la zone.`);for(const x of tg)healEnt(x,h,nm);break}
+  case 'bouclier_arcanique':{const tg=r>=5?entsIn(p.f,p.rx,p.ry).filter(x=>ally(x)&&cheb(eObj(x),p)<=3&&eSheet(x)):[E2];
+    for(const x of tg){const q=eSheet(x);q.bf.bou=dur;q.bf.bouV=V('def')}addLog(`${nm} protège ${tg.map(eName).join(', ')} : +${V('def')} en Défense pendant ${dur} tour(s).`);
+    if(r===4&&c){c.rel={n,id,r:3,ex:E2.join('')};addLog(`${nm} peut protéger une seconde cible (gratuit).`)}break}
+  case 'benediction':{const tg=r>=5?zoneEnts(Z,3).filter(x=>ally(x)&&eSheet(x)):[E2];if(!tg.length){addLog(`${nm} bénit une zone vide.`);break}
+    for(const x of tg){const q=eSheet(x);q.bf.ben=dur;q.bf.benH=V('hit');q.bf.benD=V('dmg')}addLog(`${nm} bénit ${tg.map(eName).join(', ')} : +${V('hit')} au toucher${V('dmg')?', +'+V('dmg')+' aux dégâts':''} pendant ${dur} tour(s).`);break}
+  case 'parade':s.bf.par=dur+V('durB');s.bf.parV=V('pen');s.bf.parR=r;addLog(`${nm} se met en garde : −${V('pen')} au toucher des coups reçus pendant ${s.bf.par} tour(s).`);break;
+  case 'charge':c.pm+=V('pm');c.chg=1;c.chgD=V('dmg');c.chgSafe=r>=5;addLog(`${nm} charge (+${V('pm')} PM).`);break;
+  case 'tourbillon':{const ex=[fl(F/2),fl(F/2)+1,fl(F/2)+2,fl(F/2)+3,F][r-1];addLog(`${nm} tournoie !`);for(const Y of meleeFoes(A))attack(A,Y,{extra:ex,verb:'balaie'});break}
+  case 'provocation':{const rad=V('rad');let k=0;for(const x of entsIn(p.f,p.rx,p.ry)){if(eSide(x)!=='foe'||!eAlive(x)||cheb(eObj(x),p)>rad)continue;
+      const t=die(10)+C+V('bon'),dd=creatureCon(x);if(t>=dd){eObj(x).prov={n,t:V('dur')};k++}}
+    addLog(k?`${nm} provoque ${k} ennemi(s) : ils doivent le viser pendant ${V('dur')} tour(s).`:`${nm} provoque… sans effet.`);break}
+  case 'endurance':healEnt(A,[die(10)+s.lv,die(10)+s.lv+2,die(10)+die(10)+s.lv,die(10)+die(10)+s.lv+2,die(10)+die(10)+s.lv+2][r-1],null);break;
+  case 'aura_vie':s.bf.aura=Math.max(1,fl(W/4))+[0,0,1,1,2][r-1];s.bf.auraR=r;addLog(`${nm} déploie une aura de vie (${s.bf.aura} tour(s)).`);break;
+  case 'peau_pierre':s.bf.pierre=dur+V('durB');s.bf.pierreV=V('red');addLog(`${nm} se couvre d’une peau de pierre : −${V('red')} aux dégâts pendant ${s.bf.pierre} tour(s).`);break;
+  case 'discretion':{const sc=car(s,'dex')+die(10)+V('bon');s.bf.hid=sc;s.bf.hidT=dur;s.bf.hidR=r;addLog(`${nm} se fond dans l’ombre (score de discrétion ${sc}).`);break}
+  case 'detection':{const room=roomOf(p.f,p.rx,p.ry),k=`${p.f},${p.rx},${p.ry}`;if(!S.G.rev.includes(k))S.G.rev.push(k);const out=[];
+    if(room.lever&&!opened(S.D.links[room.lever.link]))out.push('un mécanisme dans l’un des piliers (il apparaît maintenant)');
+    const car2=[...S.G.mo.filter(m=>m.pv>0&&m.f===p.f&&m.rx===p.rx&&m.ry===p.ry&&m.ks&&m.ks.length),...S.G.np.filter(q=>q.f===p.f&&q.rx===p.rx&&q.ry===p.ry&&q.ks&&q.ks.length)];
+    for(const m of car2){m.kv=1;out.push(`${m.s?m.s.nm:mname(m)} porte une clef`)}
+    const mims=(S.G.cof||[]).filter(k=>k.mim&&!k.open&&k.f===p.f&&k.rx===p.rx&&k.ry===p.ry);for(const k of mims){k.det=k.det||[];if(!k.det.includes(n))k.det.push(n)}if(mims.length)out.push('quelque chose qu’il est seul à voir');
+    addLog(out.length?`${nm} détecte : ${out.join(' ; ')}.`:`${nm} ne détecte rien de caché ici (aucun déclencheur).`);break}
+  }}
 // discrétion : à l'entrée dans une salle occupée, jet contre le DD de chaque créature hostile
 function stealthCheck(n){const s=sh(n),p=pjOf(n);if(!s.bf.hid)return;let any=false;
-  for(const e of entsIn(p.f,p.rx,p.ry)){if(eSide(e)!=='foe'||!eActive(e))continue;any=true;const o=eObj(e),dd=e[0]==='m'?monStats(o.t,o.lv).dd:10+o.s.lv,r=die(20)+car(s,'dex');
-    if(r<dd){delete s.bf.hid;addLog(`${eName(e)} repère ${pname(n)} (${r} contre ${dd}) !`);return}}
+  for(const e of entsIn(p.f,p.rx,p.ry)){if(eSide(e)!=='foe'||!eActive(e))continue;any=true;const sc=obsScore(e);
+    if(sc>=s.bf.hid){addLog(`${eName(e)} repère ${pname(n)} (${sc} contre ${s.bf.hid}) !`);delete s.bf.hid;return}}
   if(any)addLog(`${pname(n)} passe inaperçu.`)}
 // ---- salles résolues / irrésolues ----
 // Une salle devient résolue quand un PJ s'y trouve hors combat et qu'aucune créature ou PNJ ennemi n'y est encore en vie.
@@ -603,12 +1026,12 @@ function checkResolved(){if(!RES.length)return;for(const p of S.G.pj){if(!p.on||
   const pd=S.G.pd[rkey(p.f,p.rx,p.ry)];if(!isAuto()||safeRoom(p.f,p.rx,p.ry)||(pd&&pd.c))setRes(p.f,p.rx,p.ry,true)}}
 // ---- créatures et PNJ posés par le MJ ----
 function placeMon(t,lv,f,rx,ry,x,y){if(!MONSTERS[t])return;const ms=monStats(t,lv);setRes(f,rx,ry,false);pendOf(f,rx,ry).c=1;
-  S.G.mo.push({id:++S.G.mid,t,lv,f,rx,ry,x,y,pv:ms.pv,mx:ms.pv,calm:0});addLog(`Le MJ place : ${MONSTERS[t].nom} niveau ${lv}.`);
+  S.G.mo.push({id:++S.G.mid,t,lv,f,rx,ry,x,y,pv:ms.pv,mx:ms.pv,pp:ms.pp||0,calm:0,...(ms.sz>1?{sz:ms.sz}:{})});addLog(`Le MJ place : ${MONSTERS[t].nom} niveau ${lv}.`);
   const c=S.G.cb;if(c&&c.f===f&&c.rx===rx&&c.ry===ry)c.ord.push(['m',S.G.mid]);changed()}
 function removeMon(id){const m=monById(id);if(m&&m.ks&&m.ks.length){for(const k of m.ks)dropAt(m.f,m.rx,m.ry,m.x,m.y,'key',k);m.ks=[]}S.G.mo=S.G.mo.filter(m=>m.id!==id);dropFromOrder(['m',id]);changed()}
 function dropFromOrder(e){const c=S.G.cb;if(!c)return;const k=c.ord.findIndex(x=>same(x,e));if(k>=0){c.ord.splice(k,1);if(k<=c.i)c.i--}}
 function placeNpc(d,f,rx,ry,x,y,quiet){if(d.att==='ennemi'){setRes(f,rx,ry,false);pendOf(f,rx,ry).c=1}const s=newSheet();s.lv=Math.max(1,Math.min(20,d.lv|0||1));setBase(s,d);
-  s.pc=0;s.pk=0;s.c=d.c.slice();for(const id of d.sk)s.sk[id]=1;for(const id of (d.eq||[])){const sl=slotOf(id);if(sl)s.eq[sl]=id}
+  s.pc=0;s.pk=0;s.c=d.c.slice();for(const id of d.sk)s.sk[id]=(s.sk[id]|0)+1;for(const id of (d.eq||[])){const sl=slotOf(id);if(sl)s.eq[sl]=id}
   const dv=derive(s);s.pv=dv.pvMax;s.pp=dv.ppMax;
   S.G.np.push({id:++S.G.mid,att:d.att,tg:0,calm:0,f,rx,ry,x,y,s});if(quiet)return;addLog(`Le MJ place ${s.nm} (${ATTITUDES[d.att].toLowerCase()}).`);
   const c=S.G.cb;if(c&&c.f===f&&c.rx===rx&&c.ry===ry&&d.att!=='neutre')c.ord.push(['n',S.G.mid]);changed()}
@@ -634,6 +1057,7 @@ function validatePend(f,rx,ry){const k=rkey(f,rx,ry),P=S.G.pd[k];if(!P)return;de
   if(any||Object.keys(P.i).length)addLog('Salle résolue : l’XP et le butin sont acquis.')}
 // le groupe quitte une salle : ce qui reste au sol est oublié ; si elle est irrésolue, ses créatures et les gains en attente aussi
 function leaveRoom(f,rx,ry){if(pjsIn(f,rx,ry).length)return;
+  if(S.G.acid)delete S.G.acid[`${f},${rx},${ry}`];
   S.G.gd=S.G.gd.filter(g=>!(g.f===f&&g.rx===rx&&g.ry===ry));if(isRes(f,rx,ry))return;
   const here=m=>m.f===f&&m.rx===rx&&m.ry===ry;
   S.G.mo=S.G.mo.filter(m=>!here(m));S.G.np=S.G.np.filter(q=>!(here(q)&&q.att==='ennemi'));
@@ -645,26 +1069,34 @@ function spawnRoom(f,rx,ry,from){if(!isAuto()||isRes(f,rx,ry)||safeRoom(f,rx,ry)
   if(S.G.mo.some(m=>m.pv>0&&m.f===f&&m.rx===rx&&m.ry===ry)||S.G.np.some(q=>q.att==='ennemi'&&!q.s.ko&&q.f===f&&q.rx===rx&&q.ry===ry))return;
   const objs=roomObjectives(f,rx,ry),keys=objs.filter(o=>o.k==='key'&&!o.done).map(o=>o.id);
   if(!objs.some(o=>!o.done)&&Math.random()<0.6)return;
-  const D=difOf(),k=f+1,pjs=pjsIn(f,rx,ry),budget=Math.max(1,Math.round(pjs.reduce((a,p)=>a+(sh(p.n).ok?sh(p.n).lv:1),0)*1.5*D.k));
-  const nats=naturesAt(k),foePJ=!nats.length||Math.random()<0.15,nat=foePJ?null:pickR(nats),lo=Math.max(1,k-2)+D.lv,hi=k+D.lv;
-  const lvs=[];let left=budget;while(lvs.length<10&&(left>0||!lvs.length)){const lv=lo+Math.floor(Math.random()*(hi-lo+1));lvs.push(lv);left-=lv}
+  const D=difOf(),k=f+1,pjs=pjsIn(f,rx,ry),nP=Math.max(1,pjs.filter(p=>sh(p.n).ok).length),budget=0.7*nP*D.k;
+  // groupe d'apparition de la zone : seules les créatures complètes (fiche, IA, image) apparaissent ; la mimique ne vient que des coffres
+  const grp=SPAWN_GROUPS[spawnGroupOf(f,rx,ry)],types=Object.keys(MONSTERS).filter(t=>MONSTERS[t].complete&&grp.fam.includes(MONSTERS[t].nat));if(!types.length)return;
+  // budget en FP (référence : niveau de l'étage) ; niveau des créatures : étage −3 à +3 (5/10/20/30/20/10/5 %) ; 1 à 1,5 × PJ créatures, 12 au plus
+  const foePJ=false,maxN=Math.min(12,Math.ceil(1.5*nP)),lvOf=()=>{let r=Math.random()*100,o=-3;for(const w of [5,10,20,30,20,10,5]){if((r-=w)<0)break;o++}return Math.max(1,Math.min(20,k+D.lv+Math.min(3,o)))};
+  const picks=[];let left=budget;
+  while(picks.length<maxN){let got=null;for(let i=0;i<15&&!got;i++){const tt=pickR(types),lv=lvOf(),fp=fpVs(tt,lv,k);if(fp<=left+0.02)got={tt,lv,fp}}
+    if(!got){if(!picks.length){const lv=Math.max(1,k+D.lv),tt=types.slice().sort((a,b)=>fpVs(a,lv,k)-fpVs(b,lv,k))[0];got={tt,lv,fp:fpVs(tt,lv,k)}}else break}
+    picks.push(got);left-=got.fp}
   const t=roomTiles(S.D,f,roomOf(f,rx,ry)),B=bodies(f,rx,ry,[]),seen=reach8(t,from,new Set()),cells=[];
   for(let y=2;y<RH-2;y++)for(let x=2;x<RW-2;x++){const i=y*RW+x;if(t[i]!==T.FLOOR||B.has(i)||!seen[i])continue;cells.push([x,y,Math.min(...from.map(([a,b])=>Math.max(Math.abs(a-x),Math.abs(b-y))))])}
-  cells.sort((a,b)=>b[2]-a[2]);const pool=cells.slice(0,Math.max(lvs.length*3,Math.ceil(cells.length*0.4)));const ids=[];
-  for(const lv of lvs){if(!pool.length)break;const [x,y]=pool.splice(Math.floor(Math.random()*pool.length),1)[0],sp=pickR(SPECS);
+  cells.sort((a,b)=>b[2]-a[2]);const pool=cells.slice(0,Math.max(picks.length*3,Math.ceil(cells.length*0.4)));const ids=[];
+  for(const {tt,lv} of picks){if(!pool.length)break;const [x,y]=pool.splice(Math.floor(Math.random()*pool.length),1)[0];
     if(foePJ)ids.push(spawnFoePJ(lv,sp,f,rx,ry,x,y));
-    else{const tt=nat+'_'+sp,ms=monStats(tt,lv);S.G.mo.push({id:++S.G.mid,t:tt,lv,f,rx,ry,x,y,pv:ms.pv,mx:ms.pv,calm:0,ks:[]});ids.push(['m',S.G.mid])}}
+    else{const ms=monStats(tt,lv);let X=x,Y=y;if(ms.sz>1){const fr=(a,b)=>[[a,b],[a+1,b],[a,b+1],[a+1,b+1]].every(([u,v])=>t[v*RW+u]===T.FLOOR&&!B.has(v*RW+u)&&!S.G.mo.some(m=>m.pv>0&&m.f===f&&m.rx===rx&&m.ry===ry&&cellsOf(m).some(([p,q])=>p===u&&q===v)));
+        const a=[[x,y],...pool].find(([a,b])=>fr(a,b));if(!a)continue;[X,Y]=a}
+      S.G.mo.push({id:++S.G.mid,t:tt,lv,f,rx,ry,x:X,y:Y,pv:ms.pv,mx:ms.pv,pp:ms.pp||0,calm:0,ks:[],...(ms.sz>1?{sz:ms.sz}:{})});ids.push(['m',S.G.mid])}}
   if(!ids.length)return;
   keys.forEach((id,i)=>{const o=eObj(ids[i%ids.length]);(o.ks=o.ks||[]).push(id)});
   setRes(f,rx,ry,false);pendOf(f,rx,ry).c=1;
-  addLog(foePJ?`Des aventuriers hostiles vous attendent ici (${ids.length}) !`:`${ids.length>1?ids.length+' créatures':'Une créature'} (${NATURES[nat].nom.toLowerCase()}) surgi${ids.length>1?'ssent':'t'} !`+(keys.length?' L’une d’elles porte une clef.':''))}
+  addLog(foePJ?`Des aventuriers hostiles vous attendent ici (${ids.length}) !`:`${ids.length>1?ids.length+' créatures':'Une créature'} (${[...new Set(ids.map(x=>NATURES[MONSTERS[eObj(x).t].nat].nom.toLowerCase()))].join(', ')}) surgi${ids.length>1?'ssent':'t'} !`+(keys.length?' L’une d’elles porte une clef.':''))}
 // difficulté : coefficient du budget de créatures et bonus de niveau ; change si 100 % des PJ actifs la choisissent, hors combat
-const DIFS=[{nom:'Facile',k:0.7,lv:0},{nom:'Normal',k:1,lv:0},{nom:'Difficile',k:1.4,lv:1},{nom:'Cauchemar',k:1.8,lv:2}];
-const difOf=()=>DIFS[S.G.dif==null?1:S.G.dif];
+const DIFS=[{nom:'Très facile',k:0.4,lv:0},{nom:'Facile',k:0.7,lv:0},{nom:'Normal',k:1,lv:0},{nom:'Difficile',k:1.4,lv:1},{nom:'C’est chaud',k:1.7,lv:2},{nom:'Mamma mia',k:2,lv:2}];
+const difOf=()=>DIFS[S.G.dif==null?2:S.G.dif];
 const activePJ=()=>S.G.pj.filter(p=>p.on&&!p.mc&&sh(p.n).ok);
 function voteDif(n,v){if(!(v>=0&&v<DIFS.length))return;S.G.dv=S.G.dv||{};S.G.dv[n]=v;addLog(`${pname(n)} vote pour la difficulté « ${DIFS[v].nom} ».`);checkDif()}
 function checkDif(){const dv=S.G.dv;if(!dv||S.G.cb)return;const act=activePJ();if(!act.length)return;const v=dv[act[0].n];
-  if(v==null||!act.every(p=>dv[p.n]===v))return;S.G.dv={};if((S.G.dif==null?1:S.G.dif)===v)return;S.G.dif=v;addLog(`Difficulté du donjon : ${DIFS[v].nom} (tous les joueurs actifs sont d’accord).`)}
+  if(v==null||!act.every(p=>dv[p.n]===v))return;S.G.dv={};if((S.G.dif==null?2:S.G.dif)===v)return;S.G.dif=v;addLog(`Difficulté du donjon : ${DIFS[v].nom} (tous les joueurs actifs sont d’accord).`)}
 // ================= mercenaires =================
 // un mercenaire occupe une place de joueur (pj.mc = place de son propriétaire). Il compte pour l'XP et la difficulté,
 // pas pour les votes ni pour la règle des 50 % aux portes. Il joue seul en combat et ne se déplace pas de lui-même hors combat.
@@ -686,26 +1118,26 @@ function takeBack(m,i){const o=pjOf(m).mc,t=sh(m),id=t.bag[i];if(!o||!id)return;
 async function aiMerc(e){const c=S.G.cb,n=e[1],s=sh(n);if(!c||!eAlive(e)){advance();return changed()}
   INREQ=true;try{
     if(s.pt>0&&s.pv<=s.pt&&c.bon){const i=s.bag.findIndex(id=>ITEMS[id].pv);if(i>=0)doAct(n,'use:'+i,null)}
-    if(s.sk.soin&&!(s.off||{}).soin&&s.pp>=ppCost('soin')&&c.act){const o=eObj(e);
+    if(skR(s,'soin')&&!(s.off||{}).soin&&s.pp>=skPP(s,'soin')&&c.act){const o=eObj(e);
       const hurtAl=entsIn(c.f,c.rx,c.ry).filter(x=>eSide(x)==='pj'&&eAlive(x)).map(x=>({x,q:eSheet(x)})).filter(z=>z.q&&z.q.pv<derive(z.q).pvMax/2).sort((a,b)=>a.q.pv/derive(a.q).pvMax-b.q.pv/derive(b.q).pvMax);
-      if(hurtAl.length){const tx=hurtAl[0].x,tp=eObj(tx),tt=tx[0]==='p'?{k:'pj',n:tx[1]}:{k:'npc',id:tx[1]},rg=SKILLS.soin.rg||2;
-        if(cheb(tp,o)>rg){const pl=planTo(e,tp,c.pm,rg);INREQ=false;if(!await entMove(e,pl.steps,true)){if(S.G.cb===c){advance();changed()}return}INREQ=true}
+      if(hurtAl.length){const tx=hurtAl[0].x,tp=eObj(tx),tt=tx[0]==='p'?{k:'pj',n:tx[1]}:{k:'npc',id:tx[1]},rg=skVal('soin','rg',skR(s,'soin'));
+        if(!inRg(tp,o,rg)){const pl=planTo(e,tp,c.pm,rg);INREQ=false;if(!await entMove(e,pl.steps,true)){if(S.G.cb===c){advance();changed()}return}INREQ=true}
         if(S.G.cb===c&&options(n,tt).some(x=>x.v==='sk:soin')){doAct(n,'sk:soin',tt);INREQ=false;changed();await sleep(350);const ce=curEnt();if(S.G.cb===c&&ce&&same(ce,e)){advance();changed()}return}}}
   }finally{INREQ=false}
   return aiTurn(e)}
 const FOE_NAMES={h:['Bran','Torvin','Aldric','Merek','Osric','Garet','Fenn','Hugo','Corvin','Darius'],f:['Ysolde','Maëlle','Brina','Ilsa','Nessa','Orla','Sigrid','Tamsin','Edda','Runa']};
 function spawnFoePJ(lv,sp,f,rx,ry,x,y){const r=pickR(Object.keys(RACES)),sx=Math.random()<.5?'h':'f',img=pickR(PORTRAITS.filter(p=>p.r===r&&p.sx===sx)).id;
-  const cc=autoCars(RACES[r].pc+2*(lv-1),sp,lv),c=CARS.map(k=>cc[k]);
+  const cc=autoCars(raceTotal(r,lv)[0],sp,lv),c=CARS.map(k=>cc[k]);
   const eq=sp==='dex'?['arc_court','cuir']:sp==='con'?['epee_courte','bouclier',cc.con>=8?'mailles':'cuir']:[cc.for>=8?'epee_longue':'epee_courte','cuir'];
   placeNpc({r,sx,nm:pickR(FOE_NAMES[sx]),img,att:'ennemi',lv,c,sk:[],eq},f,rx,ry,x,y,true);const q=S.G.np[S.G.np.length-1];q.ks=[];return ['n',q.id]}
 // objets au sol (petit rond) : po, objet ou clef
 function dropAt(f,rx,ry,x,y,k,v,r0){const t=roomTiles(S.D,f,roomOf(f,rx,ry)),used=new Set(S.G.gd.filter(g=>g.f===f&&g.rx===rx&&g.ry===ry).map(g=>g.y*RW+g.x));let best=null;
   for(let r=r0||0;r<5&&!best;r++)for(let dy=-r;dy<=r&&!best;dy++)for(let dx=-r;dx<=r;dx++){const a=x+dx,b=y+dy;if(a<1||b<1||a>=RW-1||b>=RH-1)continue;const i=b*RW+a;if(t[i]===T.FLOOR&&!used.has(i)){best=[a,b];break}}
   best=best||[x,y];S.G.gd.push({id:++S.G.gid,f,rx,ry,x:best[0],y:best[1],k,v})}
-// butin d'un ennemi vaincu : 20 % de po, 2 % d'objet de l'étage, et toujours la clef qu'il porte
+// butin d'un ennemi vaincu : 20 % de po, 2 % d'objet de l'étage (table de rareté), et toujours la clef qu'il porte
 function lootOf(o,lv){const k=o.f+1;
   if(Math.random()<0.2)dropAt(o.f,o.rx,o.ry,o.x,o.y,'po',1+Math.floor(Math.random()*(2+lv)));
-  if(Math.random()<0.02){const pool=Object.keys(ITEMS).filter(id=>ITEMS[id].t<=k);dropAt(o.f,o.rx,o.ry,o.x,o.y,'it',pickR(pool))}
+  if(Math.random()<0.02)dropAt(o.f,o.rx,o.ry,o.x,o.y,'it',rollLoot(k));
   for(const id of (o.ks||[])){dropAt(o.f,o.rx,o.ry,o.x,o.y,'key',id);addLog(`${o.s?o.s.nm:mname(o)} lâche la clef ${S.D.items[id].name}.`)}o.ks=[]}
 const gdName=g=>g.k==='po'?g.v+' po':g.k==='key'?'clef '+S.D.items[g.v].name:ITEMS[g.v].nom;
 const groundNear=p=>S.G.gd.filter(g=>g.f===p.f&&g.rx===p.rx&&g.ry===p.ry&&Math.max(Math.abs(g.x-p.x),Math.abs(g.y-p.y))<=1);
@@ -722,6 +1154,14 @@ function take(n,g){const p=pjOf(n),s=sh(n),res=isRes(p.f,p.rx,p.ry);if(inCbt(p)|
 function resetSheet(n){const p=pjOf(n),s=S.G.ch[n-1];if(!s)return;if(inCbt(p))return fail('Hors combat seulement.');const nm=s.nm;
   S.G.ch[n-1]=null;for(const k in S.G.pd){const P=S.G.pd[k];delete P.x[n];delete P.g[n];delete P.i[n]}
   if(S.G.dlg&&S.G.dlg.pj===n)S.G.dlg=null;if(S.G.dv)delete S.G.dv[n];addLog(`La fiche de ${nm||'PJ '+n} est réinitialisée.`)}
+// outils du MJ : donner un objet, monter ou descendre un PJ d'un niveau
+// outil MJ : objet tiré au hasard à l'étage (« __mag » = forcément magique, « __loot » = butin normal)
+function mjPick(id,f){if(id!=='__mag'&&id!=='__loot')return id;let x=rollLoot(f+1),g=0;while(id==='__mag'&&!x.includes('.')&&g++<50)x=rollLoot(f+1);return x}
+function mjGive(n,id){const s=sh(n);id=mjPick(id,pjOf(n).f);if(!ITEMS[id]||!s.ok)return fail('Choisis un PJ avec une fiche.');if(s.bag.length>=BAG)return fail('Sac plein.');s.bag.push(id);addLog(`Le MJ donne ${ITEMS[id].nom} à ${pname(n)}.`)}
+function mjLevel(n,d){const s=sh(n);if(!s.ok)return fail('Ce PJ n’a pas de fiche.');
+  if(d>0){if(s.lv>=20)return fail('Niveau 20 atteint.');s.lv++;const g=raceGain(s.r,s.lv);s.pc+=g[0];s.pk+=g[1];s.pv+=2;s.xp=0}
+  else{if(s.lv<=1)return fail('Déjà au niveau 1.');const g=raceGain(s.r,s.lv);s.lv--;s.pc=Math.max(0,s.pc-g[0]);s.pk=Math.max(0,s.pk-g[1]);s.xp=0;const d2=derive(s);s.pv=Math.min(s.pv,d2.pvMax)}
+  addLog(`Le MJ ${d>0?'fait monter':'fait descendre'} ${pname(n)} au niveau ${s.lv}.`)}
 function dropItem(n,bi){const p=pjOf(n),s=sh(n),id=s.bag[bi];if(!id)return;if(inCbt(p))return fail('Hors combat seulement.');
   s.bag.splice(bi,1);const P=S.G.pd[rkey(p.f,p.rx,p.ry)];if(P&&P.i[n]){const j=P.i[n].indexOf(id);if(j>=0)P.i[n].splice(j,1)}
   dropAt(p.f,p.rx,p.ry,p.x,p.y,'it',id,1);addLog(`${pname(n)} jette ${ITEMS[id].nom}.`)}
@@ -752,7 +1192,12 @@ function onPeersMJ(ch){
   LASTPEERS=ch.peers;let dirty=sweepGone();
   for(const p of ch.peers){
     if(p.sameTab)continue;const pr=p.presence||{};if(pr.role!=='pj')continue;
-    const s=+pr.slot;if(!(s>=1&&s<=8))continue;const pj=pjOf(s);if(pj.mc)continue;
+    let s=+pr.slot;
+    // place automatique : la place déjà tenue, sinon celle de cet appareil, sinon la première place libre sans fiche, sinon une place libre
+    if(!s){const held=S.G.pj.find(q=>q.peer===p.peer),prev=pr.dev&&S.G.pj.find(q=>q.dev===pr.dev&&!q.mc),
+        empty=S.G.pj.find(q=>!q.peer&&!q.mc&&!q.on&&!(S.G.ch[q.n-1]&&S.G.ch[q.n-1].ok)),free=S.G.pj.find(q=>!q.peer&&!q.mc&&!(S.G.ch[q.n-1]&&S.G.ch[q.n-1].ok)&&q.n!==1);
+      const pick=held||prev||empty||free;if(!pick)continue;s=pick.n}
+    if(!(s>=1&&s<=8))continue;const pj=pjOf(s);if(pj.mc)continue;
     if(pj.peer!==p.peer){
       if(pj.peer){const old=ch.peers.find(q=>q.peer===pj.peer),od=old&&old.presence&&old.presence.dev;
         // le même appareil revient (ancienne connexion fantôme) : il reprend sa place tout de suite
@@ -767,10 +1212,11 @@ function onPeersMJ(ch){
   if(dirty)changed();else render();
 }
 // champs ajoutés en V0.9 (valeurs par défaut si le salon n'a pas encore tout transmis)
-function fixG(st,old){for(const [k,v] of [['gd',[]],['pd',{}],['ws',{}],['sr',[]],['dv',{}]])if(st[k]==null)st[k]=old&&old[k]!=null?old[k]:v;if(st.over===undefined)st.over=null;if(!st.gid)st.gid=0}
+function fixSheet(q){if(!q)return;if(q.bag)q.bag=q.bag.map(id=>OLD_ITEMS[id]||id).filter(id=>ITEMS[id]);if(q.eq)for(const k in q.eq){const id=OLD_ITEMS[q.eq[k]]||q.eq[k];if(ITEMS[id])q.eq[k]=id;else delete q.eq[k]}if(q.eq&&q.eq.hd){if(!q.eq.ca)q.eq.ca=q.eq.hd;delete q.eq.hd}if(q.sk)for(const id in q.sk)if(!SKILLS[id])delete q.sk[id]}
+function fixG(st,old){if((st.v|0)<5){if(st.dif!=null)st.dif++;st.v=5}if(!st.cof)st.cof=[];if(!st.cofR)st.cofR=[];if(!st.acid)st.acid={};if(!st.cofid)st.cofid=0;if(Array.isArray(st.ch))st.ch.forEach(fixSheet);if(Array.isArray(st.np))st.np.forEach(q=>fixSheet(q.s));for(const [k,v] of [['gd',[]],['pd',{}],['ws',{}],['sr',[]],['dv',{}]])if(st[k]==null)st[k]=old&&old[k]!=null?old[k]:v;if(st.over===undefined)st.over=null;if(!st.gid)st.gid=0;st.gd=st.gd.filter(g=>g.k!=='it'||ITEMS[g.v=OLD_ITEMS[g.v]||g.v]);for(const f in st.ws){const w=st.ws[f];for(const id in w)if(!ITEMS[id])delete w[id]}}
 // ================= sauvegarde =================
 const KEY='gb_mj_v6';
-function save(){if(S.role==='pj')return;try{localStorage.setItem(KEY,JSON.stringify({G:S.G,role:S.role,code:S.code}))}catch(e){}}
+function save(){if(S.role==='pj'||(S.G&&S.G.test))return;try{localStorage.setItem(KEY,JSON.stringify({G:S.G,role:S.role,code:S.code}))}catch(e){}}
 function loadSaved(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 
 function say(n,t){t=String(t).replace(/[<>]/g,'').trim().slice(0,20);if(!t||!pjOf(n).on)return;S.G.sid=(S.G.sid||0)+1;S.G.say[n]=[t,S.G.sid];addLog(`${pname(n)} : « ${t} »`);changed()}

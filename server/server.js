@@ -22,7 +22,7 @@ async function ghPut(f,text,sha){if(!ghOn)return null;
   let r=await fetch(ghURL(f),{method:'PUT',headers:GH_H,body:JSON.stringify(body)});
   if(r.status===409||r.status===422){const cur=await ghGet(f);if(cur)body.sha=cur.sha;r=await fetch(ghURL(f),{method:'PUT',headers:GH_H,body:JSON.stringify(body)})}
   if(!r.ok)throw new Error('GitHub '+r.status);const j=await r.json();return j.content&&j.content.sha}
-const saveFile=(dj,code)=>`saves/${dj}-${code}.json`;
+const saveFile=dj=>`saves/${dj}.json`;
 
 // ------------------------------------------------------------ tables (une instance du moteur chacune)
 const tables=new Map();
@@ -45,7 +45,7 @@ function makeTable(dj,code){
   vm.runInContext(`S.dj=${JSON.stringify(dj)};S.code=${JSON.stringify(code)};S.role='mj';NR={label:'serveur',presence:p=>{__pub(p.st);return Promise.resolve()},leave:()=>Promise.resolve()};`,ctx);
   T.ctx=ctx;T.run=src=>vm.runInContext(src,ctx);
   return T}
-function disposeTable(T){for(const t of T.timers){clearTimeout(t);clearInterval(t)}tables.delete(T.dj+'-'+T.code);log('table fermée',T.dj)}
+function disposeTable(T){for(const t of T.timers){clearTimeout(t);clearInterval(t)}tables.delete(T.dj);log('table fermée',T.dj)}
 // diffusion : on n'envoie à chaque joueur que les clefs de l'état qui ont changé pour lui
 function broadcast(T,st){T.lastSt=st;T.dirty=true;const str={};for(const k in st)str[k]=JSON.stringify(st[k]);
   for(const c of T.conns.values())sendState(c,str)}
@@ -54,10 +54,10 @@ function sendState(c,str){const d={};let n=0;for(const k in str)if(c.sent[k]!==s
 function peersChanged(T){const peers=[...T.conns.values()].filter(c=>c.pres).map(c=>({peer:c.id,presence:c.pres}));
   T.ctx.__peers={peers,joined:[],left:[],updated:[]};T.run('onPeersMJ(__peers)')}
 async function saveTable(T){if(!ghOn||!T.dirty||!T.ctx)return;T.dirty=false;
-  try{const G=T.run('JSON.stringify({G:S.G,dj:S.dj,code:S.code,at:Date.now()})');T.sha=await ghPut(saveFile(T.dj,T.code),G,T.sha)||T.sha;log('sauvegardé',T.dj)}
+  try{const G=T.run('JSON.stringify({G:S.G,dj:S.dj,code:S.code,at:Date.now()})');T.sha=await ghPut(saveFile(T.dj),G,T.sha)||T.sha;log('sauvegardé',T.dj)}
   catch(e){T.dirty=true;log('échec sauvegarde',T.dj,e.message)}}
-async function loadTable(dj,code){if(!ghOn)return null;try{const f=await ghGet(saveFile(dj,code));if(!f)return null;
-  const sv=JSON.parse(f.text);const T=makeTable(dj,code);T.sha=f.sha;T.ctx.__G=sv.G;T.run('__restore(__G)');tables.set(dj+'-'+code,T);log('table rechargée',dj);return T}
+async function loadTable(dj){if(!ghOn)return null;try{const f=await ghGet(saveFile(dj));if(!f)return null;
+  const sv=JSON.parse(f.text);const T=makeTable(dj,sv.code||'mj');T.sha=f.sha;T.ctx.__G=sv.G;T.run('__restore(__G)');tables.set(dj,T);log('table rechargée',dj);return T}
   catch(e){log('échec chargement',dj,e.message);return null}}
 setInterval(()=>{for(const T of tables.values()){saveTable(T);
   if(!T.conns.size&&Date.now()-T.empty>IDLE_MS){saveTable(T).finally(()=>disposeTable(T))}}},SAVE_MS);
@@ -67,14 +67,15 @@ const cleanCode=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]
 const SEED_RE=/^[a-z]{3,9}[0-9]{1,3}$/;
 let nextId=1;
 async function onMessage(c,txt){let m;try{m=JSON.parse(txt)}catch(e){return}if(!m||typeof m!=='object')return;
-  if(m.t==='create'||m.t==='join'){if(c.T)return;const code=cleanCode(m.code);if(code.length<3)return c.err('Code d’accès trop court (3 caractères au moins).');
+  if(m.t==='create'||m.t==='join'){if(c.T)return;const code=cleanCode(m.code)||'mj';
     let T;
     if(m.t==='create'){const seed=String(m.seed||'').toLowerCase();if(!SEED_RE.test(seed))return c.err('Graine invalide : un mot de 3 à 9 lettres suivi de 1 à 3 chiffres.');
       if(tables.size>=MAX_TABLES)return c.err('Le serveur est plein, réessaie plus tard.');
-      let dj;do{dj=String(1000+Math.floor(Math.random()*9000))}while([...tables.keys()].some(k=>k.startsWith(dj+'-')));
-      T=makeTable(dj,code);T.ctx.__seed=seed;T.run('startGame(__seed,"mj",true)');tables.set(dj+'-'+code,T);log('table créée',dj,seed)}
-    else{const dj=String(m.dj||'').replace(/\D/g,'').slice(0,6);T=tables.get(dj+'-'+code)||await loadTable(dj,code);
-      if(!T)return c.err('Aucune partie pour ce n° de DJ et ce code.')}
+      // n° de DJ à 6 chiffres ; le code ne sert qu'au créateur (sauvegardes à venir)
+      let dj;do{dj=String(100000+Math.floor(Math.random()*900000))}while(tables.has(dj));
+      T=makeTable(dj,code);T.ctx.__seed=seed;T.run('startGame(__seed,"mj",true)');tables.set(dj,T);log('table créée',dj,seed)}
+    else{const dj=String(m.dj||'').replace(/\D/g,'').slice(0,6);T=tables.get(dj)||await loadTable(dj);
+      if(!T)return c.err('Aucune partie pour ce n° de DJ.')}
     if(c.closed)return;
     if(m.id&&typeof m.id==='string'&&/^c\d+$/.test(m.id)&&![...T.conns.values()].some(x=>x.id===m.id))c.id=m.id;
     c.T=T;T.conns.set(c.id,c);c.send(JSON.stringify({t:'hello',id:c.id,dj:T.dj}));

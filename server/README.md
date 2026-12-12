@@ -27,7 +27,7 @@ Sur l'offre gratuite de Render, le serveur s'endort au bout de 15 minutes sans j
    - `GH_REPO` : `ton-compte/chasm-and-slap-saves` ;
    - `GH_BRANCH` : `main` (facultatif).
 
-Le serveur sauvegarde chaque partie active une fois par minute, dans `saves/<dj>-<code>.json`. Il sauvegarde aussi avant de s'arrêter.
+Le serveur sauvegarde chaque partie active une fois par minute, dans `saves/<dj>.json`. Il sauvegarde aussi avant de s'arrêter.
 
 ## Pages utiles
 
