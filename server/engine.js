@@ -19,7 +19,8 @@ const opened=L=>!L||L.type==='free'||S.G.op.includes(L.id);
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
 const enc=set=>{if(!set.size)return '';const b=new Uint8Array(50);for(const i of set)b[i>>3]|=1<<(i&7);return btoa(String.fromCharCode(...b))};
 const dec=s=>{const o=new Set();try{const b=atob(s);for(let i=0;i<b.length;i++){const c=b.charCodeAt(i);for(let j=0;j<8;j++)if(c&1<<j)o.add(i*8+j)}}catch(e){}return o};
-function addLog(s){S.G.log.push(String(s).slice(0,160));while(S.G.log.length>5)S.G.log.shift()}
+let HOOK=null; // crochet de journal (salle d'essai)
+function addLog(s){if(HOOK)HOOK('log',String(s));S.G.log.push(String(s).slice(0,160));while(S.G.log.length>5)S.G.log.shift()}
 function flash(s){note=s;noteT=Date.now();render();setTimeout(render,3200)}
 
 // ================= moteur (MJ, autorité) =================
@@ -42,7 +43,9 @@ const markVis=p=>VIS[p.f].add(p.ry*FW+p.rx);
 // un PJ à terre (ou hors jeu) dont c'est le tour termine automatiquement son tour
 function autoEndKO(){const c=S.G.cb;for(let k=0;c&&S.G.cb===c&&k<10;k++){const e=c.ord[c.i];if(!e||e[0]!=='p')return;const s=sh(e[1]);
   if(!(s.ko||!pjOf(e[1]).on))return;addLog(`${pname(e[1])} est ${s.ko?'à terre':'absent'} : fin de tour automatique.`);advance()}}
-function changed(){if(!S.G)return;if(isMJ()){checkCombat();autoEndKO();checkDif();checkResolved();S.G.vis=VIS.map(enc);S.G.res=RES.map(enc);save();publish()}render()}
+function changed(){if(!S.G)return;if(isMJ()){checkCombat();autoEndKO();checkDif();checkResolved();S.G.vis=VIS.map(enc);S.G.res=RES.map(enc);save();publish()}autoSel();render();if(S.essai)essaiBarUI()}
+// partie locale ou salle d'essai : le PJ dont c'est le tour est choisi automatiquement (une fois par tour, on peut en changer ensuite)
+function autoSel(){const c=S.G.cb;if(S.role!=='local'||!c)return;const e=c.ord[c.i],k=c.rd+':'+c.i;if(e&&e[0]==='p'&&!pjOf(e[1]).mc&&S.autoKey!==k){S.autoKey=k;S.sel=S.follow=e[1]}}
 const ON=(p,f,rx,ry)=>p.on&&p.f===f&&p.rx===rx&&p.ry===ry;
 const fmt=v=>String(Math.round(v*10)/10).replace('.',',');
 const tilesOf=p=>roomTiles(S.D,p.f,roomOf(p.f,p.rx,p.ry));
@@ -123,7 +126,7 @@ function arrive(n,intent){
   changed();
 }
 // changement de salle : au moins 50 % des PJ présents dans la salle doivent être dans la porte (ou sur l'escalier)
-function tryExit(n,o){
+function tryExit(n,o){if(S.essai)return fail('Salle d’essai : pas de sortie.');
   const p=pjOf(n),{f,rx,ry}=p,grp=S.G.pj.filter(q=>ON(q,f,rx,ry)&&!sh(q.n).ko);
   const cells=o.door?DOOR_TILES[o.door]:STAIR_TILES,isOn=q=>cells.some(([x,y])=>x===q.x&&y===q.y);
   const vot=grp.filter(q=>!q.mc),on=vot.filter(isOn).length,need=Math.ceil(vot.length/2);
@@ -146,6 +149,12 @@ function tryExit(n,o){
   if(o.stair)addLog(`${who} ${o.stair==='up'?'remonte':'descend'} à l’étage ${nf+1}.`+(o.stair==='down'?' L’air est plus froid.':''));
   else if(first)addLog(`${who} découvre : ${LAYOUTS[nr.layout][0]} (groupe ${gname(nr.g)}).`);
   if(o.stair==='down'&&nf>S.G.fl){S.G.fl=nf;const x=10*(nf+1);for(const q of S.G.pj)if(q.on)addXP(q.n,x);addLog(`Nouvel étage atteint : +${x} XP chacun.`)}
+  // fuite : les PJ partis quittent le combat ; s'il ne reste aucun PJ debout dans la salle, le combat s'arrête (la salle reste irrésolue)
+  const cb0=S.G.cb;if(cb0&&cb0.f===f&&cb0.rx===rx&&cb0.ry===ry){const cur=cb0.ord[cb0.i];for(const q of grp){dropFromOrder(['p',q.n]);delete q.prov}
+    if(!pjsIn(f,rx,ry).some(q=>!sh(q.n).ko)){for(const e of entsIn(f,rx,ry)){const o=eObj(e);if(o){delete o.brn;delete o.prov;delete o.ben;delete o.bou;delete o.par}}
+      for(const q of grp){const sq=sh(q.n);for(const k of ['par','parV','parR','bou','bouV','ben','benH','benD','aura','auraR'])delete sq.bf[k];delete sq.unl}
+      S.G.cb=null;addLog(`${who} fuit le combat.`)}
+    else{addLog(`${who} fuit le combat.`);if(cur&&cur[0]==='p'&&grp.some(q=>q.n===cur[1]))advance()}}
   leaveRoom(f,rx,ry);rollChests(nf,nrx,nry,from);spawnRoom(nf,nrx,nry,from);
   const c=S.G.cb;if(c&&c.f===nf&&c.rx===nrx&&c.ry===nry)for(const q of grp)if(!c.ord.some(e=>e[0]==='p'&&e[1]===q.n))c.ord.push(['p',q.n]);
   for(const q of grp)stealthCheck(q.n);
@@ -197,6 +206,8 @@ function stepPJ(n,dx,dy){
 function handleReq(n,rq){
   const p=pjOf(n);
   if(rq.a==='move'){if(p.ctl)return;const x=rq.x|0,y=rq.y|0;if(x>=0&&y>=0&&x<RW&&y<RH)orderMove(n,x,y)}
+  else if(rq.a==='moveact'){if(p.ctl)return;const x=rq.x|0,y=rq.y|0;if(x>=0&&y>=0&&x<RW&&y<RH)orderMove(n,x,y,{act:String(rq.v),t:rq.t})}
+  else if(rq.a==='dashmove'){if(p.ctl)return;const x=rq.x|0,y=rq.y|0;if(x>=0&&y>=0&&x<RW&&y<RH){doAct(n,'dash',null);orderMove(n,x,y)}}
   else if(rq.a==='step'){if(p.ctl)return;const dx=Math.sign(rq.dx|0),dy=Math.sign(rq.dy|0);if(dx||dy)stepPJ(n,dx,dy)}
   else if(rq.a==='talk'){const L=S.D.links[rq.l|0];if(!L)return;const g=roomOf(p.f,p.rx,p.ry).guards.find(q=>q.link===L.id);if(g)approach(n,g.x,g.y,{guard:L.id})}
   else if(rq.a==='act'&&rq.t&&typeof rq.t==='object'){const t={k:String(rq.t.k),n:rq.t.n|0,id:rq.t.id|0,x:rq.t.x|0,y:rq.t.y|0,l:rq.t.l|0};
@@ -250,7 +261,8 @@ const pname=n=>{const s=S.G.ch[n-1];return s&&s.ok?s.nm:`PJ ${n}`};
 const mname=m=>MONSTERS[m.t].nom+(m.lv>MONSTERS[m.t].lv?' niv. '+m.lv:'');
 const price=(n,id)=>{const p=ITEMS[id].prix,r=skR(sh(n),'negociation');return r?Math.ceil(p*(100-skVal('negociation','disc',r))/100):p};
 const resale=(n,id)=>{const r=skR(sh(n),'negociation');return Math.floor(ITEMS[id].prix*(r?skVal('negociation','resale',r):50)/100)};
-const skR=(s,id)=>skAll(s)[id]|0;
+let RKO=null; // rang choisi au lancement (sk:id@r) : rang inférieur au rang appris
+const skR=(s,id)=>{const r=skAll(s)[id]|0;return RKO&&RKO.id===id?Math.min(r,RKO.r):r};
 // la compétence vient de l'objet quand son rang dépasse celui du personnage : gratuite, une fois par repos
 const skObj=(s,id)=>{const o=s.eq?eqFx(s).skill[id]|0:0;return o>(s.sk[id]|0)};
 const skPP=(s,id)=>skObj(s,id)?0:ppCost(id,skR(s,id));
@@ -404,7 +416,7 @@ function attack(A,B,o={}){
     if(sB&&sB.bf.par&&(sB.bf.parR|0)>=5&&!o.rip&&!o.aoo&&c&&sB.bf.ripRd!==c.rd&&!sB.ko&&cheb(eObj(A),oB)===1){sB.bf.ripRd=c.rd;attack(B,A,{rip:1,verb:'riposte contre'})}
     return}
   let dmg=o.flat!=null?o.flat:(o.roll?o.roll()+(crit?o.roll():0):die(nd)+(crit?die(nd):0))+dB;if(dA&&dA.reach&&o.flat==null&&!o.spell&&cheb(eObj(A),oB)>1)dmg-=2;dmg=Math.max(1,dmg+(o.extra||0));
-  addLog(`${eName(A)}${tag} ${o.verb||'frappe'} ${eName(B)}${crit?' — CRITIQUE':''} : ${dmg} dégâts.`);if((o.fire||o.acid)&&oB)oB.burnt=1;
+  addLog(`${eName(A)}${tag} ${o.verb||'frappe'} ${eName(B)}${crit?' — CRITIQUE':''}${o.auto||o.spell?'':` (${r}+${hit-pen} contre ${def})`} : ${dmg} dégâts.`);if((o.fire||o.acid)&&oB)oB.burnt=1;
   hurt(B,dmg,A);
   // discrétion : l'attaque fait sortir de la cachette, sauf au rang 5 si la cible est tuée
   if(hidA&&sA&&!(hidA>=5&&!eAlive(B)))delete sA.bf.hid;
@@ -442,7 +454,7 @@ function startCombat(f,rx,ry){
   S.G.cb={f,rx,ry,ord:ord.map(e=>[e[0],e[1]]),i:-1,rd:1,pm:0,act:0,bon:0,dis:0,chg:0,aoo:[],xp:0};
   addLog('Combat ! Ordre : '+ord.map(e=>eName(e)).join(', ')+'.');advance();
 }
-function endCombat(win){const c=S.G.cb;if(!c)return;const here=pjsIn(c.f,c.rx,c.ry);
+function endCombat(win){const c=S.G.cb;if(!c)return;if(HOOK)setTimeout(()=>HOOK('end',win),0);const here=pjsIn(c.f,c.rx,c.ry);
   for(const e of entsIn(c.f,c.rx,c.ry)){const s=eSheet(e),o=eObj(e);if(o){delete o.brn;delete o.prov;delete o.ben;delete o.bou;delete o.par;delete o.bfU}if(s){for(const k of ['par','parV','parR','bou','bouV','ben','benH','benD','pierre','pierreV','aura','auraR','ripRd'])delete s.bf[k];delete s.unl}}
   if(win){addLog(`Victoire !${objDone(c.f,c.rx,c.ry)?'':' L’XP reste en attente : terminez les objectifs de la salle.'}`);
     // fin du combat : les PJ, mercenaires et PNJ alliés à terre se relèvent avec 1 PV
@@ -452,7 +464,7 @@ function endCombat(win){const c=S.G.cb;if(!c)return;const here=pjsIn(c.f,c.rx,c.
   S.G.cb=null}
 function tickBuffs(s){for(const k of ['par','bou','ben','pierre','hidT'])if(s.bf[k]>0){s.bf[k]--;if(!s.bf[k]){delete s.bf[k];if(k==='hidT')delete s.bf.hid}}}
 // effets au début du tour d'une entité ; renvoie false si elle meurt
-function turnStart(e){const o=eObj(e),s=eSheet(e);
+function turnStart(e){if(HOOK)HOOK('turn',e);const o=eObj(e),s=eSheet(e);
   if(!s&&o)for(const k of ['ben','bou','par'])if(o[k]){o[k].t--;if(o[k].t<=0)delete o[k]}
   if(acidHit(e,o.x,o.y,'reste dans'),!eAlive(e))return false;
   if(o.brn>0){o.brn--;o.burnt=1;addLog(`${eName(e)} brûle (2 dégâts).`);hurt(e,2,null);if(!eAlive(e))return false}
@@ -733,7 +745,7 @@ async function trollTurn(e,c,o,tg){const ms=monStats(o.t,o.lv),r=ms.mr,ai=ms.ai,
     attack(e,target,{roll:rollDice(2,6),verb:'frappe de sa massue'});return end()}
   attack(e,target,{verb:'frappe de son marteau'});return end()}
 // ---- IA des créatures à fiche (rats pour l'instant) : cible au score + 1d6, règle du 1d6 au contact, placement, jets de compétences ----
-const aiLog=t=>{const L=S.G.ailog=S.G.ailog||[];L.push(String(t).slice(0,160));while(L.length>40)L.shift()};
+const aiLog=t=>{if(HOOK)HOOK('ia',String(t));const L=S.G.ailog=S.G.ailog||[];L.push(String(t).slice(0,160));while(L.length>40)L.shift()};
 const eSk=(e,id)=>{const s=eSheet(e);if(s)return skR(s,id);const o=eObj(e);return o&&e[0]==='m'?((monStats(o.t,o.lv).sk||{})[id]|0):0};
 const eHalf=e=>{const s=eSheet(e),o=eObj(e);return s?s.pv<derive(s).pvMax/2:o.pv<o.mx/2};
 const ePv=e=>{const s=eSheet(e);return s?s.pv:eObj(e).pv};
@@ -913,7 +925,8 @@ function doForced(n,v,t){const p=pjOf(n),E2=tgtEnt(t),q=eObj(E2);if(q.sz>1)retur
   pickup(n);if(t.k==='pj')pickup(q.n)}
 function resolveAsk(ok){const a=S.G.ask;if(!a)return;S.G.ask=null;const t={k:'pj',n:a.b};
   if(ok){addLog(`${pname(a.b)} se laisse faire.`);doForced(a.a,a.v,t)}else{addLog(`${pname(a.b)} résiste.`);if(forcedOK(a.a,t))doForced(a.a,a.v,t)}changed()}
-function doAct(n,v,t){
+function doAct(n,v,t){const m=/^sk:([a-z_0-9]+)@(\d)$/.exec(String(v));if(!m)return doAct0(n,v,t);RKO={id:m[1],r:+m[2]};try{return doAct0(n,'sk:'+m[1],t)}finally{RKO=null}}
+function doAct0(n,v,t){
   const p=pjOf(n),s=sh(n);
   if(!s.ok){fail('Crée d’abord ton personnage (bouton Fiche).');return changed()}
   if(t){if(!options(n,t).some(o=>o.v===v)){fail('Action impossible d’ici.');return changed()}}
