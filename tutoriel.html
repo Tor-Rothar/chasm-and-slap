@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tutoriel — Gouffre et Baffe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<header class="top">
+ <button class="menuBtn" id="menuBtn" aria-expanded="false" aria-controls="side">☰ Chapitres</button>
+ <a class="brand" href="index.html">Gouffre et Baffe</a><span class="mute small">· Tutoriel</span>
+ <span class="sp"></span><a class="btn" href="wiki.html">Wiki</a><a class="btn" href="index.html">Lanceur</a>
+</header>
+<div class="layout">
+ <nav class="side" id="side" aria-label="Chapitres"></nav>
+ <main class="main" id="main" tabindex="-1"></main>
+</div>
+
+<!-- Chapitres : chaque <section data-t="titre" id="..."> devient une page -->
+<template id="chapters">
+<section id="bienvenue" data-t="1. Bienvenue">
+ <h1>Bienvenue dans le Gouffre</h1>
+ <p>Gouffre et Baffe est un jeu de rôle et de plateau à jouer ensemble, sur téléphone ou sur ordinateur. Votre groupe, de 1 à 8 personnages, descend un donjon de <b>20 étages</b>. Chaque étage est un labyrinthe de 400 salles vues de dessus.</p>
+ <p>Pour descendre, il faut ouvrir des passages fermés. Une porte demande une clef, un gardien attend un mot de passe ou la réponse à une énigme, un levier se cache dans un pilier. En chemin, vous croisez des créatures, des marchands et un tavernier qui loue des mercenaires.</p>
+ <div class="note">Le jeu se joue au tour par tour pendant les combats, et librement le reste du temps. Un <b>MJ</b> (maître du jeu) peut mener la partie, ou laisser faire le <b>MJ automatique</b>.</div>
+ <p>Ce tutoriel se lit dans l'ordre, mais chaque chapitre tient seul : choisis-le dans le menu.</p>
+</section>
+
+<section id="partie" data-t="2. Créer ou rejoindre une partie">
+ <h1>Créer ou rejoindre une partie</h1>
+ <h2>Choisir l'hébergement</h2>
+ <ul>
+  <li><b>Serveur</b> : la partie tourne sur un serveur. C'est le plus stable, surtout en 4G ou 5G. Le MJ est automatique.</li>
+  <li><b>Navigateur du créateur</b> : la page de celui qui crée la partie la fait tourner. Il peut être MJ lui-même en décochant « MJ auto ». Sa page doit rester ouverte.</li>
+ </ul>
+ <h2>Créer</h2>
+ <p>Dans le lanceur, la <b>graine</b> (un mot suivi de chiffres, par exemple <span class="tag">ombre42</span>) fabrique le donjon : la même graine donne toujours le même donjon. Le <b>code du MJ</b> ne sert qu'au créateur. Clique sur <b>Créer et héberger</b>.</p>
+ <p>La partie reçoit un <b>n° de DJ à 6 chiffres</b>. Tu le trouves, avec le <b>lien d'invitation</b>, dans le menu <b>Social</b>.</p>
+ <h2>Rejoindre</h2>
+ <p>Tape le n° de DJ dans le lanceur et clique sur <b>Rejoindre</b>, ou ouvre directement le lien d'invitation. Ta place (PJ 1 à 8) est choisie automatiquement. Si tu reviens avec le même appareil, tu retrouves ton personnage.</p>
+ <div class="note">Le serveur gratuit s'endort quand personne ne joue. Au premier lancement, il peut mettre jusqu'à une minute à se réveiller.</div>
+</section>
+
+<section id="personnage" data-t="3. Créer son personnage">
+ <h1>Créer son personnage</h1>
+ <h2>Étape 1 : qui es-tu ?</h2>
+ <p>Choisis une <b>race</b>, un <b>sexe</b>, un <b>nom</b> et un <b>portrait</b>. C'est définitif.</p>
+ <div class="tw"><table>
+  <tr><th>Race</th><th>Caractéristiques</th><th>Compétences</th><th>Style</th></tr>
+  <tr><td>Gnome</td><td>le moins</td><td>le plus</td><td>polyvalent, beaucoup de pouvoirs</td></tr>
+  <tr><td>Elfe</td><td>un peu moins</td><td>beaucoup</td><td>équilibré, penché vers les pouvoirs</td></tr>
+  <tr><td>Humain</td><td>un peu plus</td><td>moyen</td><td>équilibré, penché vers les caractéristiques</td></tr>
+  <tr><td>Nain</td><td>le plus</td><td>le moins</td><td>robuste et puissant, peu d'options</td></tr>
+ </table></div>
+ <h2>Étape 2 : la page de niveau</h2>
+ <p>Répartis tes points entre les cinq <b>caractéristiques</b> : FOR (force), DEX (dextérité), INT (intelligence), SAG (sagesse) et CON (constitution). Le maximum est de 10 au niveau 1, puis de 20. Valide : c'est définitif.</p>
+ <p>Ensuite, utilise tes points de <b>compétence</b> avec les boutons + et −. Chaque compétence a 5 rangs. La page affiche, pour le rang suivant, ce qu'il faut (caractéristiques, niveau), son coût et son effet.</p>
+ <div class="note">Tu peux garder des points pour plus tard : le bouton « Répartir mes points » de ta fiche rouvre cette page.</div>
+ <h2>Ce que donnent les caractéristiques</h2>
+ <ul>
+  <li><b>PV</b> (points de vie) : 10 + 2 × CON, +2 par niveau.</li>
+  <li><b>PP</b> (points de pouvoir, pour les compétences) : égaux à la SAG.</li>
+  <li><b>Vitesse</b> : 2 + DEX/4 PM, au demi-point près.</li>
+  <li><b>Défense</b> : 8 + armure + bouclier + DEX/4.</li>
+  <li><b>Toucher</b> : 1d20 + DEX. <b>Dégâts</b> : dé de l'arme + FOR/4 ou DEX/4 selon l'arme.</li>
+ </ul>
+</section>
+
+<section id="deplacement" data-t="4. Se déplacer">
+ <h1>Se déplacer et changer de salle</h1>
+ <p>Touche une case pour t'y rendre : ton personnage prend le chemin le plus court, dans les 8 directions. On ne traverse ni les autres personnages, ni les piliers, ni les murs.</p>
+ <figure>
+  <svg viewBox="0 0 320 180" role="img" aria-label="Une salle avec quatre portes et un escalier au centre">
+   <rect x="10" y="10" width="300" height="160" rx="6" fill="#1c191f" stroke="#40394a" stroke-width="4"/>
+   <rect x="140" y="6" width="40" height="8" fill="#d9a441"/><rect x="140" y="166" width="40" height="8" fill="#d9a441"/>
+   <rect x="6" y="70" width="8" height="40" fill="#d9a441"/><rect x="306" y="70" width="8" height="40" fill="#d9a441"/>
+   <rect x="148" y="78" width="24" height="24" fill="#3a3342" stroke="#d9a441"/><text x="160" y="95" fill="#d9a441" font-size="12" text-anchor="middle">▼</text>
+   <circle cx="150" cy="22" r="8" fill="#4f8fd6"/><circle cx="170" cy="22" r="8" fill="#d0574a"/><circle cx="230" cy="130" r="8" fill="#7fb069"/>
+   <text x="160" y="40" fill="#ece4d2" font-size="11" text-anchor="middle">2 joueurs sur 3 dans la porte : on passe</text>
+  </svg>
+  <figcaption>Les portes (en or) sont larges de 4 cases. L'escalier, au centre, descend à l'étage suivant.</figcaption>
+ </figure>
+ <h2>Changer de salle</h2>
+ <p>Il faut qu'au moins <b>la moitié des joueurs présents</b> soient dans la même porte (ou sur l'escalier). Toute la salle passe alors ensemble. Les mercenaires ne comptent pas.</p>
+ <p>Les portes et l'escalier ne se traversent pas en marchant : on y entre seulement pour quitter la salle.</p>
+ <h2>Regarder autour</h2>
+ <p>Fais glisser le plateau pour le déplacer. Zoome à la molette ou à deux doigts. Le menu ☰ propose <b>Centrer</b>, <b>Voir la salle entière</b> et la <b>Carte</b> de l'étage.</p>
+</section>
+
+<section id="menus" data-t="5. Les menus">
+ <h1>Les menus</h1>
+ <ul>
+  <li><b>☰ en haut à gauche</b> : Fiche, Carte, Outil MJ, Centrer, Voir la salle entière, Partie.</li>
+  <li><b>En haut à droite</b> : ton nom, tes PV et PP, puis deux boutons.
+   <ul><li><b>Social</b> : n° de DJ et lien d'invitation, difficulté, repos court et long, parler (une bulle au-dessus de ton jeton), votes.</li>
+   <li><b>Action</b> : attaques, compétences, potions, +5 PM, désengagement, fin du tour. Ce qui est impossible pour l'instant est grisé. Une action qui demande une cible attend que tu la touches sur le plateau.</li></ul></li>
+  <li><b>Toucher un personnage ou un objet</b> ouvre la liste de ce que tu peux faire avec.</li>
+  <li><b>Tchat, en bas à gauche</b> : le journal de la partie et l'inventaire du groupe. Il reste ouvert ou fermé comme tu l'as laissé.</li>
+ </ul>
+</section>
+
+<section id="combat" data-t="6. Le combat">
+ <h1>Le combat</h1>
+ <p>Dès qu'une créature hostile est dans la salle avec un personnage visible, on passe au <b>tour par tour</b>. L'ordre de jeu (initiative : 1d10 + DEX) s'affiche en haut.</p>
+ <figure>
+  <svg viewBox="0 0 320 190" role="img" aria-label="Cases coupées en diagonale : déplacement en vert en bas à droite, portée en rouge en haut à gauche">
+   <rect x="0" y="0" width="320" height="190" fill="#1c191f"/>
+   <defs><g id="c"><path d="M0 0H36V36Z" transform="rotate(90 18 18)" fill="rgba(90,200,110,.45)"/><path d="M0 0H36L0 36Z" fill="rgba(220,60,50,.45)"/></g></defs>
+   <g transform="translate(30,30)"><use href="#c"/></g><g transform="translate(70,30)"><use href="#c"/></g><g transform="translate(110,30)"><path d="M0 0H36L0 36Z" fill="rgba(220,60,50,.45)"/></g>
+   <g transform="translate(30,70)"><use href="#c"/></g><circle cx="88" cy="88" r="14" fill="#4f8fd6"/><g transform="translate(110,70)"><path d="M0 0H36L0 36Z" fill="rgba(220,60,50,.45)"/></g>
+   <rect x="150" y="70" width="36" height="36" fill="none" stroke="#e65046" stroke-width="3"/><circle cx="168" cy="88" r="12" fill="#8a7d6b"/>
+   <g transform="translate(30,110)"><use href="#c"/></g><g transform="translate(70,110)"><use href="#c"/></g><g transform="translate(110,110)"><use href="#c"/></g>
+      <rect x="196" y="20" width="110" height="110" fill="none" stroke="#e65046" stroke-width="3" stroke-dasharray="9 5"/>
+   <text x="251" y="80" fill="#ece4d2" font-size="11" text-anchor="middle">zone d'un sort</text>
+   <text x="10" y="170" fill="#7fd08a" font-size="12">vert (bas-droite) : où tu peux aller</text>
+   <text x="10" y="186" fill="#f08070" font-size="12">rouge / bleu (haut-gauche) : ta portée</text>
+  </svg>
+  <figcaption>Chaque case est coupée en deux. En bas à droite, en vert : tu peux t'y déplacer. En haut à gauche : ta portée, en rouge pour une attaque, en bleu pour un soutien. Un cadre rouge marque l'ennemi que tu peux toucher, un cadre bleu l'allié que tu peux aider.</figcaption>
+ </figure>
+ <h2>Lire la portée</h2>
+ <ul>
+  <li>Sans action choisie, la portée affichée est celle de ton <b>arme</b>, en rouge.</li>
+  <li>Quand tu choisis une compétence dans le menu Action, la portée devient la sienne : <b>rouge</b> pour une attaque, <b>bleue</b> pour un soutien.</li>
+  <li>Une portée se compte comme un déplacement : 1 par case, 1,5 en diagonale. Les 8 cases autour de toi sont toujours au contact. Murs et piliers bloquent la vue.</li>
+  <li><b>Sort de zone</b> (Boule de feu, Soin R5…) : il vise une <b>case</b>, avec ou sans personnage dessus, dans la portée et en ligne de vue. Un carré en pointillés montre la zone et encadre ceux qui seront touchés. À la souris, survole la case puis clique ; au doigt, touche-la une fois pour voir la zone, une seconde fois pour lancer. Attention : la Boule de feu brûle aussi les alliés, et toi si tu es dedans. Les soutiens de zone ne touchent que les alliés.</li>
+  <li><b>Compétence sur soi</b> (Peau de pierre, Provocation…) : ta case passe en bleu, avec le carré de sa zone s'il y en a une. Touche ton personnage pour la lancer.</li>
+ </ul>
+ <h2>Ton tour</h2>
+ <ul>
+  <li>Tu as tes <b>PM</b> pour te déplacer (1 par case, 1,5 en diagonale), avant et après ton action.</li>
+  <li><b>Une action</b> : attaquer, une compétence, pousser, tirer, échanger, aider, +5 PM ou se désengager.</li>
+  <li><b>Une action bonus</b> : boire ou donner une potion, certaines compétences.</li>
+ </ul>
+ <h2>À savoir</h2>
+ <ul>
+  <li><b>Attaque d'opportunité</b> : quitter le contact d'un ennemi en marchant lui offre une attaque gratuite, sauf si tu t'es désengagé.</li>
+  <li><b>Tir au contact</b> : avec une arme à distance, tirer alors qu'un ennemi est à ton contact se fait avec désavantage (2d20, le plus bas), et il faut le viser lui. Éloigne-toi d'abord pour tirer normalement.</li>
+  <li><b>Critique</b> : un 20 naturel touche toujours et double les dés. Les sorts touchent toujours, sans critique.</li>
+  <li><b>À terre</b> (0 PV) : tout soin relève, de même qu'une potion de soin donnée par un allié, ou l'action Aide. À la fin d'un combat gagné, les alliés à terre se relèvent avec 1 PV.</li>
+  <li>Si <b>tout le groupe</b> tombe, c'est la fin de la partie.</li>
+ </ul>
+</section>
+
+<section id="progression" data-t="7. Compétences et niveaux">
+ <h1>Compétences et niveaux</h1>
+ <h2>Expérience</h2>
+ <p>Chaque ennemi vaincu donne de l'XP, partagée à parts égales entre tous les personnages présents dans la salle. Elle reste <b>en attente</b> jusqu'à ce que la salle soit résolue. Un nouvel étage (10 × son numéro) et l'ouverture d'un passage (5 × le numéro d'étage) rapportent de l'XP à chacun, tout de suite. Il faut 100 × ton niveau en XP pour passer au suivant.</p>
+ <h2>Rangs</h2>
+ <div class="tw"><table>
+  <tr><th>Rang</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr>
+  <tr><td>Niveau du personnage</td><td>1</td><td>3</td><td>6</td><td>10</td><td>15</td></tr>
+  <tr><td>Coût en points</td><td>1</td><td>2</td><td>2</td><td>3</td><td>3</td></tr>
+ </table></div>
+ <p>Chaque rang demande aussi +2 aux caractéristiques requises. Certaines compétences n'apparaissent qu'à partir d'un niveau donné (3, 5, 7 ou 9). Le détail de chacune est dans le <a href="wiki.html#cat-competences">wiki</a>.</p>
+ <h2>PP et repos</h2>
+ <p>Les compétences actives coûtent des PP. Le <b>repos court</b> (deux entre deux repos longs) rend la moitié des PV et des PP ; le <b>repos long</b> rend tout. Les compétences limitées « par repos » se rechargent à chaque repos. On ne se repose pas pendant un combat ni avec une créature hostile dans une salle du groupe.</p>
+</section>
+
+<section id="butin" data-t="8. Butin, marchands, mercenaires">
+ <h1>Butin, marchands et mercenaires</h1>
+ <h2>Butin</h2>
+ <p>Les créatures lâchent parfois des pièces d'or (po) ou un objet. Ils tombent au sol en petits ronds. On les <b>ramasse hors combat</b>, une fois les ennemis vaincus. Ce qui reste au sol disparaît quand on quitte la salle.</p>
+ <h2>Marchands</h2>
+ <ul>
+  <li><b>Marchand de la première salle</b> : stock de base, sans limite.</li>
+  <li><b>Marchand ambulant</b> : un par étage, caché dans une salle. Stock limité, meilleur en profondeur.</li>
+ </ul>
+ <h2>Mercenaires</h2>
+ <p>Le <b>tavernier</b>, dans la salle d'arrivée de chaque étage, engage gratuitement un mercenaire. Il prend une place de joueur libre. Touche-le pour ouvrir sa fiche : tu le crées, tu l'équipes, tu règles le seuil de PV auquel il boit une potion, et tu actives ou désactives ses compétences. En combat, il agit seul. On le congédie par un vote.</p>
+</section>
+
+<section id="salles" data-t="9. Salles, portes et clefs">
+ <h1>Salles, portes et clefs</h1>
+ <h2>Salles résolues</h2>
+ <p>Une salle est <b>résolue</b> quand ses créatures sont mortes et son objectif atteint : clef ramassée, stèle déchiffrée ou levier tiré. L'XP et le butin en attente sont alors acquis. Si le groupe part avant, la salle reste irrésolue et tout ce qui était en attente est perdu.</p>
+ <h2>Les passages fermés</h2>
+ <ul>
+  <li><b>Porte à clef</b> : la clef est portée par une créature d'une salle de la même zone ; elle la lâche en mourant.</li>
+  <li><b>Gardien à mot de passe</b> : le mot est gravé sur une stèle, ailleurs. Il faut la déchiffrer.</li>
+  <li><b>Gardien à énigme</b> : réponds à sa question.</li>
+  <li><b>Levier</b> : il est caché dans l'un des piliers d'une salle. La compétence Détection le révèle.</li>
+ </ul>
+ <p>Plusieurs passages peuvent partir d'une zone, mais chaque zone n'a qu'une seule entrée.</p>
+</section>
+
+<section id="fin" data-t="10. Difficulté et fin de partie">
+ <h1>Difficulté et fin de partie</h1>
+ <h2>Difficulté</h2>
+ <p>Dans le menu Social, chaque joueur choisit Très facile, Facile, Normal, Difficile, C’est chaud ou Mamma mia. La difficulté change quand <b>tous les joueurs actifs</b> ont choisi la même, hors combat. Elle règle le nombre et le niveau des créatures.</p>
+ <h2>Fin de partie</h2>
+ <p>Si tout le groupe tombe, un panneau affiche l'étage atteint, l'XP reçue et l'or trouvé. On peut quitter, ou lancer un nouveau donjon (nouvelle graine, fiches remises à zéro).</p>
+ <div class="note">Une question sur une règle ? Le <a href="wiki.html">wiki</a> détaille tout, rang par rang.</div>
+</section>
+</template>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const secs=[...$('chapters').content.querySelectorAll('section')];
+$('side').innerHTML='<div class="grp">Chapitres</div>'+secs.map(s=>`<a href="#${s.id}" data-id="${s.id}">${s.dataset.t}</a>`).join('');
+function show(){const id=(location.hash||'#'+secs[0].id).slice(1),i=Math.max(0,secs.findIndex(s=>s.id===id)),s=secs[i];
+  const prev=secs[i-1],next=secs[i+1];
+  $('main').innerHTML=s.innerHTML+`<div class="pager">${prev?`<a class="btn" href="#${prev.id}">← ${prev.dataset.t}</a>`:'<span></span>'}${next?`<a class="btn pri" href="#${next.id}">${next.dataset.t} →</a>`:`<a class="btn pri" href="index.html">Retour au lanceur</a>`}</div>`;
+  document.querySelectorAll('.side a').forEach(a=>{if(a.dataset.id===s.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  document.title=s.dataset.t.replace(/^\d+\.\s*/,'')+' — Tutoriel — Gouffre et Baffe';
+  $('side').classList.remove('open');$('menuBtn').setAttribute('aria-expanded','false');window.scrollTo(0,0);$('main').focus({preventScroll:true})}
+addEventListener('hashchange',show);show();
+$('menuBtn').onclick=()=>{const o=!$('side').classList.contains('open');$('side').classList.toggle('open',o);$('menuBtn').setAttribute('aria-expanded',o)};
+}
+</script>
+</body>
+</html>

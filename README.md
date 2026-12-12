@@ -3,7 +3,7 @@
 Jeu de rôle et de plateau en navigateur (PC et smartphone), façon donjon vu de dessus.
 
 ## Mettre en ligne sur GitHub Pages
-1. Déposez tout le contenu de ce dossier à la racine d'un dépôt GitHub (index.html, gen.js, rules.js, dossier assets).
+1. Déposez tout le contenu de ce dossier à la racine d'un dépôt GitHub (index.html, jeu.html, tutoriel.html, wiki.html, pages.css, gen.js, rules.js, dossier assets).
 2. Dans le dépôt : Settings → Pages → Source « Deploy from a branch », branche `main`, dossier `/ (root)`.
 3. La page est servie à l'adresse `https://<votre-compte>.github.io/<dépôt>/`.
 

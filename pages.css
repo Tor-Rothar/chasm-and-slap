@@ -1,0 +1,49 @@
+/* Gouffre et Baffe — style commun du lanceur, du tutoriel et du wiki
+   pierre violacée, bois, or ; Cinzel pour les titres, system-ui sinon */
+:root{color-scheme:dark;--bg:#121014;--panel:#1c191f;--panel2:#16131a;--ink:#ece4d2;--mute:#a39a87;--gold:#d9a441;--line:#2f2a34;--red:#d0574a;--green:#7fb069}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--gold)}a:hover{color:#f0c46a}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;color:var(--gold);line-height:1.2;margin:0 0 .5em}
+h1{font-size:28px}h2{font-size:21px;margin-top:1.2em}h3{font-size:17px;margin-top:1em;color:#e8c98a}
+button,input,select{font:inherit;font-size:16px}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#2a2530;color:var(--ink);border:1px solid #40394a;border-radius:10px;padding:0 14px;cursor:pointer;min-height:44px;text-decoration:none}
+button:hover,.btn:hover{background:#352e3d;color:var(--ink)}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.pri{background:#6b4f1d;border-color:var(--gold)}.pri:hover{background:#7d5c22}
+button:disabled{opacity:.45;cursor:default}
+input,select{background:#141117;color:var(--ink);border:1px solid #40394a;border-radius:10px;padding:8px 12px;min-height:44px;width:100%}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.mute{color:var(--mute)}.small{font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:.5em 0 1em}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:600}
+.tw{overflow-x:auto}
+kbd,.tag{display:inline-block;border:1px solid #40394a;border-radius:6px;padding:0 6px;font-size:13px;background:#141117}
+.note{border-left:3px solid var(--gold);background:var(--panel2);padding:8px 12px;border-radius:0 8px 8px 0;margin:.8em 0}
+figure{margin:1em 0;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+figure svg{display:block;width:100%;height:auto;max-height:340px}
+figcaption{font-size:13px;color:var(--mute);margin-top:6px}
+/* pages à menu (tutoriel, wiki) */
+.top{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel2);position:sticky;top:0;z-index:2}
+.top .brand{font-family:Cinzel,Georgia,serif;color:var(--gold);font-weight:700;text-decoration:none;font-size:18px}
+.top .sp{flex:1}
+.layout{display:grid;grid-template-columns:270px 1fr;min-height:calc(100vh - 62px)}
+.side{border-right:1px solid var(--line);padding:12px;position:sticky;top:62px;height:calc(100vh - 62px);overflow:auto;background:var(--bg)}
+.side a{display:block;padding:7px 10px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:15px}
+.side a:hover{background:#221e27}.side a[aria-current=page]{background:#2a2530;color:var(--gold)}
+.side .grp{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:12px 10px 4px}
+.main{padding:20px clamp(16px,4vw,48px) 60px;max-width:900px}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:28px;flex-wrap:wrap}
+.menuBtn{display:none}
+@media (max-width:760px){
+  .layout{grid-template-columns:1fr}
+  .side{position:fixed;inset:62px 0 0 0;height:auto;z-index:3;display:none;border-right:0}
+  .side.open{display:block}
+  .menuBtn{display:inline-flex}
+  h1{font-size:23px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media(max-width:480px){.top .mute.small{display:none}.top .brand{font-size:15px}}

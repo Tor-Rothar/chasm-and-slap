@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wiki — Gouffre et Baffe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="pages.css">
+<style>
+#q{margin-bottom:8px}
+.side a small{color:var(--mute);font-size:12px;margin-left:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:1em 0}
+.cards a{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;text-decoration:none;color:var(--ink)}
+.cards a:hover{border-color:var(--gold)}.cards b{color:var(--gold);display:block}
+.chip{display:inline-block;font-size:12px;border:1px solid #40394a;border-radius:20px;padding:1px 8px;margin:0 4px 4px 0;color:var(--mute)}
+</style>
+</head>
+<body>
+<header class="top">
+ <button class="menuBtn" id="menuBtn" aria-expanded="false" aria-controls="side">☰ Sommaire</button>
+ <a class="brand" href="index.html">Gouffre et Baffe</a><span class="mute small">· Wiki</span>
+ <span class="sp"></span><a class="btn" href="tutoriel.html">Tutoriel</a><a class="btn" href="index.html">Lanceur</a>
+</header>
+<div class="layout">
+ <nav class="side" id="side" aria-label="Sommaire">
+  <input id="q" type="search" placeholder="Rechercher…" aria-label="Rechercher dans le wiki">
+  <div id="toc"></div>
+ </nav>
+ <main class="main" id="main" tabindex="-1"></main>
+</div>
+<script src="rules.js"></script>
+<script src="gen.js"></script>
+<script>
+{
+// Le wiki est généré à partir des données du jeu (rules.js, gen.js) : il suit chaque version.
+const G=window.GR,$=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CN={for:'FOR',dex:'DEX',int:'INT',sag:'SAG',con:'CON'};
+const reqTxt=r=>Object.entries(r).map(([k,v])=>CN[k]+' '+v).join(', ')||'—';
+const KIND={attaque:'Attaque (cible ennemie)',soutien:'Soutien (cible alliée)',soi:'Sur soi',passif:'Passive',piege:'Pièges'};
+const E=[];// entrées : {id,cat,t,sub,html}
+const add=(cat,id,t,html,sub)=>E.push({id,cat,t,html,sub:sub||''});
+const link=(id,t)=>`<a href="#${id}">${esc(t)}</a>`;
+
+// ---------- règles
+add('regles','caracteristiques','Caractéristiques',`
+<p>Chaque personnage a cinq caractéristiques, qui partent de 1. Le maximum est de 10 au niveau 1, puis de 20.</p>
+<table><tr><th>Caractéristique</th><th>Sert à</th></tr>
+<tr><td>FOR — Force</td><td>dégâts des armes de force (FOR/4), Coup puissant, pousser et tirer</td></tr>
+<tr><td>DEX — Dextérité</td><td>toucher (1d20 + DEX), vitesse, Défense (DEX/4), initiative, armes de finesse et à distance</td></tr>
+<tr><td>INT — Intelligence</td><td>sorts (Trait magique, Trait de feu, Boule de feu)</td></tr>
+<tr><td>SAG — Sagesse</td><td>PP (égaux à la SAG), soins, durée des effets (SAG/2 tours)</td></tr>
+<tr><td>CON — Constitution</td><td>PV (10 + 2 × CON), résister aux poussées, Provocation</td></tr></table>
+<h3>Valeurs calculées</h3><ul>
+<li><b>PV</b> = 10 + 2 × CON + 2 par niveau au-delà du premier (+ ${link('sk-robustesse','Robustesse')}).</li>
+<li><b>PP</b> = SAG.</li><li><b>Vitesse</b> = 2 + DEX/4 PM, au demi-point près (−1 avec certaines armures).</li>
+<li><b>Défense</b> = 8 + armure + bouclier + DEX/4 (+ ${link('sk-esquive','Esquive')}, ${link('sk-maitrise_bouclier','Maîtrise du bouclier')}).</li>
+<li><b>Toucher</b> = 1d20 + DEX. <b>Dégâts</b> = dé de l'arme + FOR/4 ou DEX/4 selon l'arme.</li></ul>`,'règle');
+add('regles','combat','Combat',`
+<p>Le combat commence dès qu'une créature hostile est dans la salle avec un personnage visible. L'ordre suit l'initiative : 1d10 + DEX.</p>
+<h3>Un tour</h3><ul><li>Des <b>PM</b> pour se déplacer : 1 par case, 1,5 en diagonale, sans couper les coins.</li>
+<li><b>Une action</b> : attaque, compétence, pousser, tirer, échanger, aide, +5 PM ou désengagement.</li>
+<li><b>Une action bonus</b> : boire ou donner une potion, certaines compétences.</li></ul>
+<h3>Règles</h3><ul>
+<li><b>Portée</b> : elle se compte comme un déplacement (1 par case, 1,5 en diagonale) ; les 8 cases voisines sont au contact ; murs et piliers bloquent la ligne de vue. Les zones (Boule de feu, Provocation…) sont des carrés.</li>
+<li><b>Sorts de zone</b> (Boule de feu, Soin R5, Bénédiction R5, Apaisement R5) : on vise une case, occupée ou non, dans la portée et en ligne de vue. La Boule de feu touche tout le monde dans le carré ; les soutiens ne touchent que les alliés ; l'Apaisement que les ennemis.</li>
+<li><b>Critique</b> : un 20 naturel touche et double les dés. Les sorts touchent toujours, sans critique.</li>
+<li><b>Attaque d'opportunité</b> : quitter le contact d'un ennemi en marchant lui offre une attaque, une par round, au contact seulement. Le désengagement l'évite.</li>
+<li><b>Tir au contact</b> : avec une arme à distance, si un ennemi est au contact, on tire avec désavantage (2d20, le plus bas) et on doit le viser.</li>
+<li><b>Avantage</b> : 2d20, le meilleur (cible calmée, attaque depuis la cachette).</li>
+<li><b>Pousser, tirer, échanger</b> : la cible peut accepter ; sinon test FOR + 1d10 contre CON + 1d10.</li>
+<li><b>À terre</b> (0 PV) : tout soin relève, de même que l'action Aide (1d20 + SAG contre 10 + le nombre de morts depuis le dernier repos long). À la fin d'un combat gagné, les alliés à terre se relèvent avec 1 PV.</li>
+<li>Si tout le groupe tombe, c'est la fin de la partie.</li></ul>`,'règle');
+add('regles','repos','Repos',`<ul><li><b>Repos court</b> : +50 % des PV et des PP. Deux au plus entre deux repos longs.</li>
+<li><b>Repos long</b> : PV et PP au maximum ; recharge les repos courts.</li>
+<li>Impossible en combat, ou avec une créature hostile dans une salle du groupe.</li>
+<li>Les compétences limitées « par repos » se rechargent à chaque repos, court ou long.</li></ul>`,'règle');
+add('regles','experience','Expérience et niveaux',`<ul>
+<li>Ennemi vaincu : son XP (10 × son FP × son niveau) est partagée à parts égales entre les personnages présents dans la salle. Elle reste en attente jusqu'à la résolution de la salle.</li>
+<li>Nouvel étage : 10 × son numéro, pour chaque personnage. Passage ouvert : 5 × le numéro d'étage.</li>
+<li>Il faut 1 350 × le niveau en XP pour passer au suivant (environ un étage complet par niveau). Chaque niveau donne +2 PV et des points selon la ${link('cat-races','race')}.</li></ul>
+<h3>Rangs des compétences</h3><table><tr><th>Rang</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr>
+<tr><td>Niveau requis</td>${G.RANK_LV.map(v=>`<td>${v}</td>`).join('')}</tr><tr><td>Coût en points</td>${G.RANK_COST.map(v=>`<td>${v}</td>`).join('')}</tr></table>
+<p>Chaque rang demande +2 aux caractéristiques requises (plafond 20). Une compétence avec un niveau d'apparition demande ce niveau pour le rang 1.</p>`,'règle');
+add('regles','salles','Salles et passages',`
+<p>Un étage compte 20 × 20 salles de 32 × 18 cases, regroupées en zones. Chaque zone n'a qu'une entrée, fermée par un passage :</p><ul>
+<li><b>Porte à clef</b> : une créature de la zone précédente porte la clef et la lâche en mourant.</li>
+<li><b>Gardien à mot de passe</b> : le mot est gravé sur une stèle à déchiffrer.</li>
+<li><b>Gardien à énigme</b> : il faut donner la bonne réponse.</li>
+<li><b>Levier</b> : caché dans l'un des six piliers d'une salle (${link('sk-detection','Détection')} le révèle).</li></ul>
+<h3>Salle résolue</h3><p>Créatures mortes et objectif atteint (clef ramassée, stèle déchiffrée, levier tiré) : la salle est résolue, l'XP et le butin en attente sont acquis. Si le groupe la quitte avant (il faut au moins la moitié des joueurs dans la même porte), tout ce qui était en attente est perdu.</p>`,'règle');
+add('regles','groupes','Groupes d’apparition',`<p>Chaque zone (groupe de salles) tire un groupe d’apparition selon son étage. Seules les créatures complètes apparaissent.</p><div class="tw"><table><tr><th>Groupe</th><th>Créatures et éléments</th></tr>${G.SPAWN_GROUPS.map((g,i)=>`<tr><td>${i+1}. ${esc(g.nom)}</td><td>${g.fam.join(', ')}${g.coffre?', coffre':''}${g.cercueil?', cercueil':''}${g.toile?', toile':''}</td></tr>`).join('')}</table></div><h3>Chance selon l’étage (%)</h3><div class="tw"><table><tr><th>Étage</th>${G.SPAWN_GROUPS.map((g,i)=>`<th>G${i+1}</th>`).join('')}</tr>${G.SPAWN_TABLE.map((r,i)=>`<tr><td>${i+1}</td>${r.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</table></div>`,'règle');
+add('regles','difficulte','Difficulté',`<p>Elle se choisit dans le menu Social et change quand tous les joueurs actifs ont choisi la même, hors combat.</p>
+<table><tr><th>Difficulté</th><th>Budget de FP</th><th>Niveau</th></tr><tr><td>Très facile</td><td>× 0,4</td><td>—</td></tr><tr><td>Facile</td><td>× 0,7</td><td>—</td></tr><tr><td>Normal</td><td>× 1</td><td>—</td></tr><tr><td>Difficile</td><td>× 1,4</td><td>+1</td></tr><tr><td>C’est chaud</td><td>× 1,7</td><td>+2</td></tr><tr><td>Mamma mia</td><td>× 2</td><td>+2</td></tr></table>
+<p>Le nombre de créatures dépend de la somme des niveaux des personnages présents (× 1,5), de 1 à 10 par salle. Leur niveau suit celui de l'étage.</p>`,'règle');
+add('regles','butin','Butin et marchands',`<ul><li>Une créature vaincue lâche des po dans 20 % des cas, un objet de l'étage dans 2 % des cas, et toujours la clef qu'elle porte.</li>
+<li>Le butin tombe au sol ; on le ramasse hors combat. Ce qui reste au sol disparaît quand on quitte la salle.</li>
+<li><b>Marchand de la première salle</b> : stock de base, sans limite. <b>Marchand ambulant</b> : un par étage, stock limité selon l'étage.</li>
+<li>Revente : 50 % du prix (plus avec ${link('sk-negociation','Négociation')}).</li></ul>`,'règle');
+add('regles','mercenaires','Mercenaires',`<p>Le tavernier, dans la salle d'arrivée de chaque étage, engage gratuitement un mercenaire. Il occupe une place de joueur libre.</p><ul>
+<li>Son propriétaire le crée et gère sa fiche : objets, équipement, compétences activées, seuil de PV pour boire une potion.</li>
+<li>En combat, il agit seul : il boit une potion sous son seuil, soigne un allié sous la moitié de ses PV s'il a Soin, sinon il se bat.</li>
+<li>Il compte pour l'XP et la difficulté, pas pour les votes ni pour la règle des portes. On le congédie par un vote.</li></ul>`,'règle');
+
+// ---------- races
+for(const [id,R] of Object.entries(G.RACES)){
+  const rows=[];for(let l=1;l<=20;l++){const g=l===1?[R.pc,R.pk]:G.raceGain(id,l),t=G.raceTotal(id,l);rows.push(`<tr><td>${l}</td><td>+${g[0]}</td><td>+${g[1]}</td><td>${t[0]}</td><td>${t[1]}</td></tr>`)}
+  const t20=G.raceTotal(id,20);
+  add('races','race-'+id,R.nom,`<p>${R.nom} : ${R.pc} points de caractéristique et ${R.pk} de compétence au niveau 1. Au niveau 20 : <b>${t20[0]}</b> points de caractéristique et <b>${t20[1]}</b> de compétence au total.</p>
+  <div class="tw"><table><tr><th>Niveau</th><th>Carac. gagnées</th><th>Comp. gagnées</th><th>Total carac.</th><th>Total comp.</th></tr>${rows.join('')}</table></div>`,`${t20[0]} carac. · ${t20[1]} comp.`)}
+
+// ---------- compétences
+for(const [id,K] of Object.entries(G.SKILLS)){
+  const max=G.skMax(id),rows=[];for(let r=1;r<=max;r++)rows.push(`<tr><td>${r}</td><td>${G.skLv(id,r)}</td><td>${reqTxt(G.skReq(id,r))}</td><td>${G.RANK_COST[r-1]}</td><td>${K.pp?G.ppCost(id,r):'—'}</td><td>${esc(G.skVal(id,'desc',r))}</td></tr>`);
+  const chips=[KIND[K.k],K.lvl?'dès le niveau '+K.lvl:'',K.spell?'sort : touche toujours':'',K.free?'sans action':'',K.bonus?'action bonus':'',K.extra?'attaque gratuite, une fois par tour':'',K.uses?'limitée par repos':'',K.expl?'utilisable hors combat':'',max===1?'un seul rang':''].filter(Boolean);
+  add('competences','sk-'+id,K.nom,`<p>${chips.map(c=>`<span class="chip">${c}</span>`).join('')}</p>
+  <div class="tw"><table><tr><th>Rang</th><th>Niveau</th><th>Requis</th><th>Points</th><th>PP</th><th>Effet</th></tr>${rows.join('')}</table></div>
+  ${K.k==='piege'?'<p class="mute">Les pièges arriveront dans une prochaine version.</p>':''}`,KIND[K.k])}
+
+// ---------- objets
+const I=G.BASE_ITEMS,CATS_O={combat:'Armes de combattant',distance:'Armes à distance',magie:'Armes de magie',bouclier:'Boucliers',armure:'Armures',casque:'Casques',bottes:'Bottes',amulette:'Amulettes et anneaux',conso:'Consommables'};
+for(const [ct,nom] of Object.entries(CATS_O)){const ids=Object.keys(I).filter(k=>I[k].cat===ct||(ct==='amulette'&&I[k].cat==='anneau')).sort((a,b)=>I[a].t-I[b].t||I[a].prix-I[b].prix);
+  const row=k=>{const it=I[k],fx=[];if(it.d)fx.push(`1d${it.d} + ${it.st.map(s=>CN[s]).join(' ou ')}/4`);if(it.jet)fx.push('contact ou jet à portée '+it.rg);else if(it.reach)fx.push('allonge : portée 2, −2 dégâts à distance');else if(it.rg>1)fx.push('portée '+it.rg);
+    if(it.h2)fx.push('deux mains');if(it.reload)fx.push('recharge : une action');if(it.def)fx.push('Défense +'+it.def);if(it.defCon)fx.push('Défense + CON/4');if(it.half)fx.push(CN[it.half]+' ÷ 2 (pour tout)');
+    if(k==='livre')fx.push('seconde main ; portera un bonus magique');if(it.mag)fx.push('n’existe qu’en version magique');if(it.pv)fx.push('+'+it.pv+' PV (relève un allié à terre)');if(it.pp)fx.push('+'+it.pp+' PP');
+    return `<tr id="it-${k}"><td>${esc(it.nom)}</td><td>${fx.join(', ')||'—'}</td><td>${it.req?reqTxt(it.req):'—'}</td><td>${it.t}</td></tr>`};
+  const pool=ct==='conso'?null:(G.FX_POOL[ct]||[]).map(id=>G.FX[id]);
+  add('objets','obj-'+ct,nom,`<p>« Étage » : premier étage où l'objet peut apparaître.</p>
+  <div class="tw"><table><tr><th>Objet</th><th>Effet</th><th>Requis</th><th>Étage</th></tr>${ids.map(row).join('')}</table></div>
+  ${pool?`<h3>Effets magiques possibles</h3><div class="tw"><table><tr><th>Effet</th><th>Rareté</th></tr>${pool.map(e=>`<tr><td>${esc(e.lab)}</td><td>${e.note}</td></tr>`).join('')}</table></div>`:'<p>Jamais d’effet magique.</p>'}`,ids.length+' objets')}
+add('objets','obj-butin','Objets magiques et butin',`<p>Un objet magique porte de 1 à 3 effets de familles différentes. Chaque effet a une note de rareté ; la rareté de l'objet est la somme des notes (10 au plus). Les bonus de caractéristique peuvent dépasser 20 mais ne comptent jamais pour les prérequis. Une compétence donnée par un objet s'utilise gratuitement une fois par repos ; pour un passif, on garde le rang le plus fort.</p>
+<h3>Rareté d'un objet trouvé selon l'étage (sur 100)</h3><div class="tw"><table><tr><th>Étage</th>${[...Array(11).keys()].map(i=>`<th>${i}</th>`).join('')}</tr>${G.RARITY.map((r,i)=>`<tr><td>${i+1}</td>${[...Array(11).keys()].map(j=>`<td>${r[j]||'—'}</td>`).join('')}</tr>`).join('')}</table></div>
+<p>Rareté 0 : objet sans magie. Amulettes et anneaux ont toujours au moins une rareté de 1.</p>`,'rareté, effets');
+// ---------- créatures
+const SPN={for:'Force',dex:'Dextérité',con:'Constitution',sag:'Sagesse',int:'Intelligence'};
+for(const [n,N] of Object.entries(G.NATURES)){const lv=[];for(let l=Math.max(1,N.fl[0]-2);l<=Math.min(22,N.fl[1]+2);l+=Math.max(1,Math.round((N.fl[1]-N.fl[0]+4)/4)))lv.push(l);
+  let h=`<p>Étages ${N.fl[0]} à ${N.fl[1]}. Points de caractéristique : ${G.SHEETS[n+'_for']?G.SHEETS[n+'_for'].pts[0]+' au niveau 1, +'+String(G.SHEETS[n+'_for'].pts[1]).replace('.',',')+' par niveau, répartis selon la spécialité':N.pc+' au niveau 1, +'+N.pcl+' par niveau'}. PV de base ${N.pvb}. Arme naturelle : ${N.arme||('1d'+N.d)}${N.rgDex?' ; la spécialité Dextérité attaque à distance (portée '+N.rgDex.rg+')':''}.</p>`;
+  for(const sp of Object.keys(N.sp)){const t=n+'_'+sp,M=G.MONSTERS[t];if(!M||(sp==='con'&&N.sp.con[1]!==n+'_con'&&!M.complete&&n==='gobelin'))continue;
+    if(M.complete){const SK=G.SHEETS[t].sk;h+=`<h3>${esc(M.nom)} <span class="chip">${SPN[sp]}</span><span class="chip">fiche complète</span></h3><p class="small">${SK.length?'Compétences : '+SK.map(id=>link('sk-'+id,G.SKILLS[id].nom)).join(', ')+'. PP = SAG.':'Capacités propres, sans PP.'}${G.SHEETS[t].arme?' Équipement / attaques : '+esc(G.SHEETS[t].arme)+'.':''}</p><div class="tw"><table><tr><th>Niv</th><th>FOR</th><th>DEX</th><th>CON</th><th>SAG</th><th>INT</th><th>PV</th><th>Déf</th><th>PM</th><th>Toucher</th><th>Dégâts</th><th>Compétences</th></tr>`;
+      for(let l=1;l<=20;l++){const s=G.monStats(t,l);h+=`<tr><td>${l}</td><td>${s.c.for}</td><td>${s.c.dex}</td><td>${s.c.con}</td><td>${s.c.sag}</td><td>${s.c.int}</td><td>${s.pv}</td><td>${s.def}</td><td>${String(s.pm).replace('.',',')}</td><td>+${s.hit}</td><td>1d${s.d}+${s.db}${s.rg>1?' (p. '+s.rg+')':''}</td><td>${Object.entries(s.sk).map(([id,r])=>G.SKILLS[id].nom+' '+r).join(', ')||'—'}</td></tr>`}
+      h+='</table></div>';continue}
+    h+=`<h3>${esc(M.nom)} <span class="chip">${SPN[sp]}</span><span class="chip">fiche à faire : n’apparaît pas</span></h3><div class="tw"><table><tr><th>Niveau</th><th>PV</th><th>Défense</th><th>Toucher</th><th>Dégâts</th><th>PM</th><th>XP</th></tr>`;
+    for(const l of lv){const s=G.monStats(t,l);h+=`<tr><td>${l}</td><td>${s.pv}</td><td>${s.def}</td><td>+${s.hit}</td><td>1d${s.d}+${s.db}${s.rg>1?' (portée '+s.rg+')':''}</td><td>${s.pm}</td><td>${s.xp}</td></tr>`}
+    h+='</table></div>'}
+  add('creatures','cr-'+n,N.nom,h,'étages '+N.fl[0]+'–'+N.fl[1])}
+add('creatures','cr-pj','PJ ennemis',`<p><b>En attente de leur fiche : ils n’apparaissent pas pour l’instant.</b> Des aventuriers hostiles, construits comme des PJ : race, portrait, caractéristiques selon leur spécialité, épée ou arc, armure de cuir ou de mailles. Ils suivent les mêmes règles de race que les joueurs.</p>`,'tous étages');
+
+// ---------- pages de catégorie
+const CATS={regles:'Règles',races:'Races',competences:'Compétences',objets:'Objets',creatures:'Créatures'};
+for(const [c,t] of Object.entries(CATS))E.push({id:'cat-'+c,cat:'_',t,html:`<div class="cards">${E.filter(e=>e.cat===c).map(e=>`<a href="#${e.id}"><b>${esc(e.t)}</b><span class="mute small">${esc(e.sub)}</span></a>`).join('')}</div>`});
+E.push({id:'accueil',cat:'_',t:'Wiki de Gouffre et Baffe',html:`<p>Toutes les règles du jeu, générées à partir des données de la version en cours. Utilise la recherche ou choisis une catégorie.</p>
+<div class="cards">${Object.entries(CATS).map(([c,t])=>`<a href="#cat-${c}"><b>${t}</b><span class="mute small">${E.filter(e=>e.cat===c).length} fiches</span></a>`).join('')}</div>
+<p class="small mute">Débutant ? Commence par le <a href="tutoriel.html">tutoriel</a>.</p>`});
+
+// ---------- sommaire, recherche, affichage
+const plain=h=>h.replace(/<[^>]+>/g,' ').toLowerCase();
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+function toc(f){const q=norm(f||'');let h=`<a href="#accueil" data-id="accueil">Accueil</a>`;
+  for(const [c,t] of Object.entries(CATS)){const it=E.filter(e=>e.cat===c&&(!q||norm(e.t+' '+plain(e.html)).includes(q)));if(!it.length)continue;
+    h+=`<div class="grp"><a href="#cat-${c}" data-id="cat-${c}" style="padding:0;display:inline;color:inherit">${t}</a></div>`+it.map(e=>`<a href="#${e.id}" data-id="${e.id}">${esc(e.t)}</a>`).join('')}
+  $('toc').innerHTML=h;mark()}
+function mark(){const id=(location.hash||'#accueil').slice(1).replace(/^it-.*/,'');document.querySelectorAll('#toc a').forEach(a=>{if(a.dataset.id===cur)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+let cur='accueil';
+function show(){let id=(location.hash||'#accueil').slice(1),row=null;
+  if(id.startsWith('it-')){row=id;const k=id.slice(3),c=(G.BASE_ITEMS[k]||{}).cat||'combat';id='obj-'+(c==='anneau'?'amulette':c)}
+  const e=E.find(x=>x.id===id)||E.find(x=>x.id==='accueil');cur=e.id;
+  const cat=e.cat!=='_'?`<p class="small"><a href="#cat-${e.cat}">${CATS[e.cat]}</a></p>`:'';
+  $('main').innerHTML=cat+`<h1>${esc(e.t)}</h1>`+e.html;document.title=e.t+' — Wiki — Gouffre et Baffe';mark();
+  $('side').classList.remove('open');$('menuBtn').setAttribute('aria-expanded','false');
+  if(row){const r=document.getElementById(row);if(r){r.scrollIntoView({block:'center'});r.style.background='#2a2530'}}else window.scrollTo(0,0)}
+$('q').addEventListener('input',e=>toc(e.target.value));
+addEventListener('hashchange',show);toc('');show();
+$('menuBtn').onclick=()=>{const o=!$('side').classList.contains('open');$('side').classList.toggle('open',o);$('menuBtn').setAttribute('aria-expanded',o)};
+}
+</script>
+</body>
+</html>
