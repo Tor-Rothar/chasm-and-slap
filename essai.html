@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gouffre et Baffe — Salle d’essai</title>
+<link rel="stylesheet" href="pages.css">
+<style>
+body{padding:clamp(10px,3vw,28px) 10px}
+.wrap{width:min(860px,100%);margin:0 auto;display:grid;gap:14px}
+h1{margin:0;font-size:clamp(24px,6vw,34px)}
+.card h2{margin:0 0 10px;font-size:18px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;align-items:end}
+.fp{font-size:20px;font-weight:700}
+.fp.ok{color:#7bd07b}.fp.lo{color:#e0c060}.fp.hi{color:#e06a5a}
+.mon{display:grid;grid-template-columns:1fr 70px 70px 40px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.pc{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:10px;margin-bottom:10px}
+.pc .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pc .hd b{font-size:16px}
+.stats{font-size:13px;color:var(--mute)}
+.cars{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.cars label{font-size:12px}
+.cars input{width:100%}
+.sk{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 10px;font-size:13px}
+.sk label{display:flex;gap:6px;align-items:center;justify-content:space-between;color:var(--ink)}
+.sk select{min-height:30px;padding:2px 4px;width:60px}
+.eq{display:grid;gap:6px}
+.eq .ln{display:grid;grid-template-columns:90px 1fr 82px 40px;gap:6px;align-items:center;font-size:13px}
+.eq .fx{grid-column:2/5;font-size:12px;color:var(--mute);margin-top:-4px}
+.warn{color:#e0a060;font-size:12px}
+details summary{cursor:pointer;color:var(--gold);font-size:14px}
+.go{position:sticky;bottom:8px;display:flex;gap:10px;justify-content:center}
+.go button{min-width:200px}
+.sm{min-height:34px;padding:4px 10px;font-size:13px}
+@media(max-width:520px){.mon{grid-template-columns:1fr 60px 56px 36px}.eq .ln{grid-template-columns:70px 1fr 70px 36px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+ <div><a href="index.html">← Accueil</a><h1>Salle d’essai</h1><p class="mute" style="margin:4px 0 0">Prépare une salle précise, joue chaque PJ au tour par tour, puis exporte l’historique en .md.</p></div>
+
+ <section class="card"><h2>Salle</h2>
+  <div class="row">
+   <label>Étage<input id="f" type="number" min="1" max="20" value="1"></label>
+   <label>Difficulté<select id="dif"></select></label>
+   <label>Graine (facultatif)<input id="seed" placeholder="aléatoire"></label>
+  </div>
+  <p style="margin:12px 0 0">Budget : <span id="bud" class="fp">—</span> · Créatures : <span id="tot" class="fp">—</span></p>
+  <p class="stats" id="budTxt"></p>
+ </section>
+
+ <section class="card"><h2>Créatures <span class="mute" style="font-size:13px">FP par rapport à l’étage</span></h2>
+  <div class="row">
+   <label>Créature<select id="mT"></select></label>
+   <label>Niveau<input id="mL" type="number" min="1" max="20" value="1"></label>
+   <button id="mAdd">Ajouter</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+   <label>Groupe d’apparition<select id="grp"></select></label>
+   <button id="auto">Tirage auto</button>
+   <button id="mClr">Vider</button>
+  </div>
+  <div id="mons" style="margin-top:8px"></div>
+ </section>
+
+ <section class="card"><h2>Personnages <span class="mute" style="font-size:13px">8 au plus · tu joues les PJ, l’IA joue les mercenaires</span></h2>
+  <p class="mute" style="margin:0 0 10px;font-size:14px">Les fiches se créent dans la salle avec la création de personnage du donjon, directement au niveau choisi. L’équipement et le sac s’y règlent librement (🎒).</p>
+  <div class="row" style="margin-bottom:10px"><button id="addPJ">+ PJ</button><button id="addMc">+ Mercenaire</button></div>
+  <div id="pjs"></div>
+ </section>
+
+ <p id="msg" class="warn" role="status"></p>
+ <div class="go"><button class="pri" id="go">Lancer la salle</button></div>
+</main>
+<script src="rules.js"></script>
+<script>
+const G=window.GR,$=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const DIFS=[['Très facile',0.4,0],['Facile',0.7,0],['Normal',1,0],['Difficile',1.4,1],['C’est chaud',1.7,2],['Mamma mia',2,2]];
+const SPN={for:'Force',dex:'Dextérité',con:'Constitution',int:'Intelligence',sag:'Sagesse'};
+const TYPES=Object.keys(G.MONSTERS).filter(t=>G.MONSTERS[t].complete);
+let C={f:1,dif:2,seed:'',mo:[],pj:[]};
+try{const o=JSON.parse(localStorage.getItem('gb_essai_ui2')||'null');if(o&&o.pj)C=o}catch(e){}
+function addChar(merc){if(C.pj.length>=8)return msg('8 personnages au plus.');C.pj.push({merc:merc?1:0,lv:C.f});draw()}
+const msg=t=>{$('msg').textContent=t||''};
+const n2=x=>(Math.round(x*100)/100).toString().replace('.',',');
+const fpOf=m=>G.fpVs(m.t,m.lv,C.f);
+function save(){try{localStorage.setItem('gb_essai_ui2',JSON.stringify(C))}catch(e){}}
+function drawPJs(){$('pjs').innerHTML=C.pj.map((p,i)=>`<div class="mon"><span>${p.merc?'Mercenaire':'PJ'} ${i+1}</span>
+  <select data-pr="${i}" aria-label="Rôle"><option value="0"${!p.merc?' selected':''}>PJ (toi)</option><option value="1"${p.merc?' selected':''}>Mercenaire</option></select>
+  <label style="display:flex;gap:4px;align-items:center;font-size:13px">Niv.<input type="number" min="1" max="20" value="${p.lv}" data-pl="${i}" style="width:60px"></label>
+  <button class="sm" data-pd="${i}" aria-label="Retirer">✕</button></div>`).join('')||'<p class="mute">Ajoute au moins un PJ.</p>'}
+function drawHead(){const n=C.pj.length,d=DIFS[C.dif],b=0.7*n*d[1],t=C.mo.reduce((a,m)=>a+fpOf(m),0);
+  $('bud').textContent=n2(b)+' FP';const e=$('tot');e.textContent=n2(t)+' FP';e.className='fp '+(!C.mo.length?'':t>b*1.1?'hi':t<b*0.8?'lo':'ok');
+  $('budTxt').textContent=`0,7 × ${n} personnage(s) × ${String(d[1]).replace('.',',')} (${d[0]}) · ${C.mo.length} créature(s), ${Math.min(12,Math.ceil(1.5*Math.max(1,n)))} au plus en tirage auto · niveau de référence : ${C.f}`}
+function drawMons(){$('mons').innerHTML=C.mo.map((m,i)=>`<div class="mon"><span>${esc(G.MONSTERS[m.t].nom)}${G.MONSTERS[m.t].sz>1?' (2×2)':''}</span><input type="number" min="1" max="20" value="${m.lv}" data-ml="${i}"><span>${n2(fpOf(m))} FP</span><button class="sm" data-md="${i}" aria-label="Retirer">✕</button></div>`).join('')||'<p class="mute">Aucune créature.</p>'}
+function draw(){$('f').value=C.f;$('dif').value=C.dif;$('seed').value=C.seed||'';drawHead();drawMons();drawPJs();save()}
+
+// tirage auto : mêmes règles que le jeu (budget en FP, niveaux étage −3 à +3, 1 à 1,5 × personnages, 12 au plus)
+function autoRoll(){const g=G.SPAWN_GROUPS[$('grp').value|0],types=TYPES.filter(t=>g.fam.includes(t.split('_')[0])),n=Math.max(1,C.pj.length),d=DIFS[C.dif];
+  if(!types.length)return msg('Ce groupe n’a pas encore de créature jouable.');msg('');
+  const maxN=Math.min(12,Math.ceil(1.5*n)),lvOf=()=>{let r=Math.random()*100,o=-3;for(const w of [5,10,20,30,20,10,5]){if((r-=w)<0)break;o++}return Math.max(1,Math.min(20,C.f+d[2]+Math.min(3,o)))};
+  let left=0.7*n*d[1];C.mo=[];while(C.mo.length<maxN){let got=null;for(let i=0;i<15&&!got;i++){const t=types[Math.floor(Math.random()*types.length)],lv=lvOf(),fp=G.fpVs(t,lv,C.f);if(fp<=left+0.02)got={t,lv,fp}}
+    if(!got){if(!C.mo.length){const lv=Math.max(1,C.f+d[2]),t=types.slice().sort((a,b)=>G.fpVs(a,lv,C.f)-G.fpVs(b,lv,C.f))[0];got={t,lv,fp:G.fpVs(t,lv,C.f)}}else break}
+    C.mo.push({t:got.t,lv:got.lv});left-=got.fp}draw()}
+
+$('dif').innerHTML=DIFS.map((d,i)=>`<option value="${i}">${d[0]} (×${String(d[1]).replace('.',',')})</option>`).join('');
+$('mT').innerHTML=TYPES.map(t=>`<option value="${t}">${esc(G.MONSTERS[t].nom)}</option>`).join('');
+$('grp').innerHTML=G.SPAWN_GROUPS.map((g,i)=>({g,i})).filter(({g})=>TYPES.some(t=>g.fam.includes(t.split('_')[0]))).map(({g,i})=>`<option value="${i}">${i+1} — ${esc(g.fam.join(', '))}</option>`).join('');
+$('f').onchange=e=>{C.f=Math.max(1,Math.min(20,e.target.value|0));$('mL').value=C.f;C.pj.forEach(p=>{p.lv=C.f});draw()};
+$('dif').onchange=e=>{C.dif=e.target.value|0;draw()};
+$('seed').onchange=e=>{C.seed=e.target.value.trim();save()};
+$('mAdd').onclick=()=>{C.mo.push({t:$('mT').value,lv:Math.max(1,Math.min(20,$('mL').value|0))});draw()};
+$('mClr').onclick=()=>{C.mo=[];draw()};$('auto').onclick=autoRoll;
+$('mons').oninput=e=>{const i=e.target.dataset.ml;if(i!=null){C.mo[i].lv=Math.max(1,Math.min(20,e.target.value|0));drawHead();e.target.parentNode.children[2].textContent=n2(fpOf(C.mo[i]))+' FP';save()}};
+$('mons').onclick=e=>{const i=e.target.dataset.md;if(i!=null){C.mo.splice(i,1);draw()}};
+$('addPJ').onclick=()=>addChar(0);$('addMc').onclick=()=>addChar(1);
+$('pjs').onchange=e=>{const d=e.target.dataset;if(d.pr!=null)C.pj[d.pr].merc=e.target.value==='1'?1:0;if(d.pl!=null)C.pj[d.pl].lv=Math.max(1,Math.min(20,e.target.value|0));draw()};
+$('pjs').onclick=e=>{const i=e.target.dataset.pd;if(i!=null){C.pj.splice(i,1);draw()}};
+$('go').onclick=()=>{if(!C.pj.some(p=>!p.merc))return msg('Il faut au moins un PJ joué par toi.');if(!C.mo.length)return msg('Ajoute au moins une créature.');
+  const pj=C.pj.slice().sort((a,b)=>a.merc-b.merc).map(p=>({merc:p.merc?1:0,lv:p.lv}));
+  localStorage.setItem('gb_essai',JSON.stringify({f:C.f,dif:C.dif,seed:C.seed,mo:C.mo,pj}));location.href='jeu.html?a=essai'};
+if(!C.pj.length){C.pj=[0,0,0,0].map(()=>({merc:0,lv:C.f}))}draw();
+</script>
+</body>
+</html>

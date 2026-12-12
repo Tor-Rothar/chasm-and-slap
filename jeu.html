@@ -155,8 +155,18 @@ footer.on{display:block}
 #menu{min-width:200px;padding:8px}
 #menu h2{margin:2px 4px 6px}
 #menu button{display:block;width:100%;text-align:left;margin-top:4px;min-height:38px}
+button,a,select,input,label{touch-action:manipulation}
+#menu h3,#tpan h3{font-size:12px;color:var(--gold);margin:8px 4px 0;text-transform:uppercase;letter-spacing:.04em}
+.cmi{font-size:12px;color:var(--mute);margin:0 4px 4px}
+#rkp{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 20px));max-height:80vh;overflow:auto;z-index:12;display:none;background:rgba(22,19,26,.98);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 10px 40px #000c}
+#rkp.on{display:block}#rkp .ch{display:flex;align-items:center;gap:8px}#rkp h2{margin:0;font-size:17px}#rkp .sp{flex:1}
+#rkp button[data-r]:not([data-r=x]){display:block;width:100%;text-align:left;margin-top:8px;padding:8px 10px}#rkp .rd{display:block;font-size:12px;color:var(--mute);margin-top:3px;font-weight:400}
+#tpan{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);width:min(340px,calc(100vw - 20px));z-index:7;display:none;background:rgba(22,19,26,.97);border:1px solid var(--line);border-radius:14px;padding:8px 10px;box-shadow:0 8px 30px #000a}
+#tpan.on{display:block}#tpan button{display:block;width:100%;margin-top:6px;min-height:40px;text-align:left}
+#hg{position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:40;font-size:28px;display:none;pointer-events:none;filter:drop-shadow(0 2px 6px #000)}#hg.on{display:block}
 </style>
 <div id="menu" class="ov" role="menu"></div>
+<div id="rkp" role="dialog" aria-label="Rang de la compétence"></div><div id="tpan" role="dialog" aria-label="Fin du tour"></div><div id="hg" aria-hidden="true">⏳</div>
 <style>
 #sheet{left:10px;top:10px;width:360px;max-width:calc(100% - 20px);max-height:calc(100% - 20px)}
 #sheet h3{font-size:12px;color:var(--mute);margin:12px 0 6px;font-weight:600}
@@ -185,6 +195,23 @@ footer.on{display:block}
 #ini .it.cur{opacity:1}#ini .it.cur .tk{width:44px;height:44px;box-shadow:0 0 0 3px var(--gold)}#ini .it.cur .nm{color:var(--gold);font-weight:700}
 #ini .it.out{opacity:.35}
 #ini .sep{color:var(--mute);font-size:14px}
+#essaiBar{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:8;display:flex;gap:6px;align-items:center;background:rgba(22,19,26,.94);border:1px solid var(--line);border-radius:999px;padding:4px 8px;box-shadow:0 6px 20px #0008}
+#essaiBar button,#essaiBar select{min-height:32px;padding:2px 10px;font-size:13px}
+#essaiBar{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px);border-radius:16px}
+#essaiBar .em{font-size:12px;color:var(--mute);flex-basis:100%;text-align:center}
+#essaiInv{position:fixed;inset:auto 8px 64px 8px;max-width:560px;margin:0 auto;max-height:70vh;overflow:auto;z-index:8;display:none;background:rgba(22,19,26,.98);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 10px 30px #000a}
+#essaiInv.on{display:block}
+#essaiMd{position:fixed;inset:5vh 8px;max-width:760px;margin:0 auto;z-index:20;display:none;flex-direction:column;gap:8px;background:rgba(22,19,26,.98);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 10px 30px #000a}
+#essaiMd.on{display:flex}#essaiMd .ch{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#essaiMd h2{font-size:16px;margin:0}#essaiMd .sp{flex:1}
+#essaiMd textarea{flex:1;width:100%;font:12px/1.4 ui-monospace,monospace;background:#0e0c12;color:#ddd;border:1px solid var(--line);border-radius:8px;padding:8px;resize:none}#essaiMd .sub{font-size:12px;color:var(--mute);margin:0}
+#essaiInv .ch{display:flex;align-items:center;gap:8px}#essaiInv h2{font-size:16px;margin:0}#essaiInv h3{font-size:14px;margin:10px 0 4px}
+#essaiInv .ln{display:grid;grid-template-columns:80px 1fr 96px 36px;gap:6px;align-items:center;font-size:13px;margin-top:6px}
+#essaiInv select,#essaiInv button{min-height:32px;font-size:13px;padding:2px 6px}
+#essaiInv .fx{font-size:12px;color:var(--mute);margin:2px 0 0 86px}#essaiInv .warn{color:#e0a060}#essaiInv .sp{flex:1}#essaiInv .sub{font-size:13px;color:var(--mute);margin:4px 0}
+#ini .tg{background:none;border:0;color:var(--mute);font-size:14px;padding:0 2px;cursor:pointer}
+#ini .bar.mini{padding:2px 10px;gap:6px;cursor:pointer}
+#ini .tk.sm{width:20px;height:20px;border-width:2px}
+#ini .nm1{font-size:12px;color:var(--ink,#eee);white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
 </style>
 <div id="ini" aria-label="Ordre de jeu"></div>
 <style>
@@ -289,7 +316,8 @@ const opened=L=>!L||L.type==='free'||S.G.op.includes(L.id);
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
 const enc=set=>{if(!set.size)return '';const b=new Uint8Array(50);for(const i of set)b[i>>3]|=1<<(i&7);return btoa(String.fromCharCode(...b))};
 const dec=s=>{const o=new Set();try{const b=atob(s);for(let i=0;i<b.length;i++){const c=b.charCodeAt(i);for(let j=0;j<8;j++)if(c&1<<j)o.add(i*8+j)}}catch(e){}return o};
-function addLog(s){S.G.log.push(String(s).slice(0,160));while(S.G.log.length>5)S.G.log.shift()}
+let HOOK=null; // crochet de journal (salle d'essai)
+function addLog(s){if(HOOK)HOOK('log',String(s));S.G.log.push(String(s).slice(0,160));while(S.G.log.length>5)S.G.log.shift()}
 function flash(s){note=s;noteT=Date.now();render();setTimeout(render,3200)}
 
 // ================= moteur (MJ, autorité) =================
@@ -312,7 +340,9 @@ const markVis=p=>VIS[p.f].add(p.ry*FW+p.rx);
 // un PJ à terre (ou hors jeu) dont c'est le tour termine automatiquement son tour
 function autoEndKO(){const c=S.G.cb;for(let k=0;c&&S.G.cb===c&&k<10;k++){const e=c.ord[c.i];if(!e||e[0]!=='p')return;const s=sh(e[1]);
   if(!(s.ko||!pjOf(e[1]).on))return;addLog(`${pname(e[1])} est ${s.ko?'à terre':'absent'} : fin de tour automatique.`);advance()}}
-function changed(){if(!S.G)return;if(isMJ()){checkCombat();autoEndKO();checkDif();checkResolved();S.G.vis=VIS.map(enc);S.G.res=RES.map(enc);save();publish()}render()}
+function changed(){if(!S.G)return;if(isMJ()){checkCombat();autoEndKO();checkDif();checkResolved();S.G.vis=VIS.map(enc);S.G.res=RES.map(enc);save();publish()}autoSel();render();if(S.essai)essaiBarUI()}
+// partie locale ou salle d'essai : le PJ dont c'est le tour est choisi automatiquement (une fois par tour, on peut en changer ensuite)
+function autoSel(){const c=S.G.cb;if(S.role!=='local'||!c)return;const e=c.ord[c.i],k=c.rd+':'+c.i;if(e&&e[0]==='p'&&!pjOf(e[1]).mc&&S.autoKey!==k){S.autoKey=k;S.sel=S.follow=e[1]}}
 const ON=(p,f,rx,ry)=>p.on&&p.f===f&&p.rx===rx&&p.ry===ry;
 const fmt=v=>String(Math.round(v*10)/10).replace('.',',');
 const tilesOf=p=>roomTiles(S.D,p.f,roomOf(p.f,p.rx,p.ry));
@@ -393,7 +423,7 @@ function arrive(n,intent){
   changed();
 }
 // changement de salle : au moins 50 % des PJ présents dans la salle doivent être dans la porte (ou sur l'escalier)
-function tryExit(n,o){
+function tryExit(n,o){if(S.essai)return fail('Salle d’essai : pas de sortie.');
   const p=pjOf(n),{f,rx,ry}=p,grp=S.G.pj.filter(q=>ON(q,f,rx,ry)&&!sh(q.n).ko);
   const cells=o.door?DOOR_TILES[o.door]:STAIR_TILES,isOn=q=>cells.some(([x,y])=>x===q.x&&y===q.y);
   const vot=grp.filter(q=>!q.mc),on=vot.filter(isOn).length,need=Math.ceil(vot.length/2);
@@ -416,6 +446,12 @@ function tryExit(n,o){
   if(o.stair)addLog(`${who} ${o.stair==='up'?'remonte':'descend'} à l’étage ${nf+1}.`+(o.stair==='down'?' L’air est plus froid.':''));
   else if(first)addLog(`${who} découvre : ${LAYOUTS[nr.layout][0]} (groupe ${gname(nr.g)}).`);
   if(o.stair==='down'&&nf>S.G.fl){S.G.fl=nf;const x=10*(nf+1);for(const q of S.G.pj)if(q.on)addXP(q.n,x);addLog(`Nouvel étage atteint : +${x} XP chacun.`)}
+  // fuite : les PJ partis quittent le combat ; s'il ne reste aucun PJ debout dans la salle, le combat s'arrête (la salle reste irrésolue)
+  const cb0=S.G.cb;if(cb0&&cb0.f===f&&cb0.rx===rx&&cb0.ry===ry){const cur=cb0.ord[cb0.i];for(const q of grp){dropFromOrder(['p',q.n]);delete q.prov}
+    if(!pjsIn(f,rx,ry).some(q=>!sh(q.n).ko)){for(const e of entsIn(f,rx,ry)){const o=eObj(e);if(o){delete o.brn;delete o.prov;delete o.ben;delete o.bou;delete o.par}}
+      for(const q of grp){const sq=sh(q.n);for(const k of ['par','parV','parR','bou','bouV','ben','benH','benD','aura','auraR'])delete sq.bf[k];delete sq.unl}
+      S.G.cb=null;addLog(`${who} fuit le combat.`)}
+    else{addLog(`${who} fuit le combat.`);if(cur&&cur[0]==='p'&&grp.some(q=>q.n===cur[1]))advance()}}
   leaveRoom(f,rx,ry);rollChests(nf,nrx,nry,from);spawnRoom(nf,nrx,nry,from);
   const c=S.G.cb;if(c&&c.f===nf&&c.rx===nrx&&c.ry===nry)for(const q of grp)if(!c.ord.some(e=>e[0]==='p'&&e[1]===q.n))c.ord.push(['p',q.n]);
   for(const q of grp)stealthCheck(q.n);
@@ -467,6 +503,8 @@ function stepPJ(n,dx,dy){
 function handleReq(n,rq){
   const p=pjOf(n);
   if(rq.a==='move'){if(p.ctl)return;const x=rq.x|0,y=rq.y|0;if(x>=0&&y>=0&&x<RW&&y<RH)orderMove(n,x,y)}
+  else if(rq.a==='moveact'){if(p.ctl)return;const x=rq.x|0,y=rq.y|0;if(x>=0&&y>=0&&x<RW&&y<RH)orderMove(n,x,y,{act:String(rq.v),t:rq.t})}
+  else if(rq.a==='dashmove'){if(p.ctl)return;const x=rq.x|0,y=rq.y|0;if(x>=0&&y>=0&&x<RW&&y<RH){doAct(n,'dash',null);orderMove(n,x,y)}}
   else if(rq.a==='step'){if(p.ctl)return;const dx=Math.sign(rq.dx|0),dy=Math.sign(rq.dy|0);if(dx||dy)stepPJ(n,dx,dy)}
   else if(rq.a==='talk'){const L=S.D.links[rq.l|0];if(!L)return;const g=roomOf(p.f,p.rx,p.ry).guards.find(q=>q.link===L.id);if(g)approach(n,g.x,g.y,{guard:L.id})}
   else if(rq.a==='act'&&rq.t&&typeof rq.t==='object'){const t={k:String(rq.t.k),n:rq.t.n|0,id:rq.t.id|0,x:rq.t.x|0,y:rq.t.y|0,l:rq.t.l|0};
@@ -520,7 +558,8 @@ const pname=n=>{const s=S.G.ch[n-1];return s&&s.ok?s.nm:`PJ ${n}`};
 const mname=m=>MONSTERS[m.t].nom+(m.lv>MONSTERS[m.t].lv?' niv. '+m.lv:'');
 const price=(n,id)=>{const p=ITEMS[id].prix,r=skR(sh(n),'negociation');return r?Math.ceil(p*(100-skVal('negociation','disc',r))/100):p};
 const resale=(n,id)=>{const r=skR(sh(n),'negociation');return Math.floor(ITEMS[id].prix*(r?skVal('negociation','resale',r):50)/100)};
-const skR=(s,id)=>skAll(s)[id]|0;
+let RKO=null; // rang choisi au lancement (sk:id@r) : rang inférieur au rang appris
+const skR=(s,id)=>{const r=skAll(s)[id]|0;return RKO&&RKO.id===id?Math.min(r,RKO.r):r};
 // la compétence vient de l'objet quand son rang dépasse celui du personnage : gratuite, une fois par repos
 const skObj=(s,id)=>{const o=s.eq?eqFx(s).skill[id]|0:0;return o>(s.sk[id]|0)};
 const skPP=(s,id)=>skObj(s,id)?0:ppCost(id,skR(s,id));
@@ -674,7 +713,7 @@ function attack(A,B,o={}){
     if(sB&&sB.bf.par&&(sB.bf.parR|0)>=5&&!o.rip&&!o.aoo&&c&&sB.bf.ripRd!==c.rd&&!sB.ko&&cheb(eObj(A),oB)===1){sB.bf.ripRd=c.rd;attack(B,A,{rip:1,verb:'riposte contre'})}
     return}
   let dmg=o.flat!=null?o.flat:(o.roll?o.roll()+(crit?o.roll():0):die(nd)+(crit?die(nd):0))+dB;if(dA&&dA.reach&&o.flat==null&&!o.spell&&cheb(eObj(A),oB)>1)dmg-=2;dmg=Math.max(1,dmg+(o.extra||0));
-  addLog(`${eName(A)}${tag} ${o.verb||'frappe'} ${eName(B)}${crit?' — CRITIQUE':''} : ${dmg} dégâts.`);if((o.fire||o.acid)&&oB)oB.burnt=1;
+  addLog(`${eName(A)}${tag} ${o.verb||'frappe'} ${eName(B)}${crit?' — CRITIQUE':''}${o.auto||o.spell?'':` (${r}+${hit-pen} contre ${def})`} : ${dmg} dégâts.`);if((o.fire||o.acid)&&oB)oB.burnt=1;
   hurt(B,dmg,A);
   // discrétion : l'attaque fait sortir de la cachette, sauf au rang 5 si la cible est tuée
   if(hidA&&sA&&!(hidA>=5&&!eAlive(B)))delete sA.bf.hid;
@@ -712,7 +751,7 @@ function startCombat(f,rx,ry){
   S.G.cb={f,rx,ry,ord:ord.map(e=>[e[0],e[1]]),i:-1,rd:1,pm:0,act:0,bon:0,dis:0,chg:0,aoo:[],xp:0};
   addLog('Combat ! Ordre : '+ord.map(e=>eName(e)).join(', ')+'.');advance();
 }
-function endCombat(win){const c=S.G.cb;if(!c)return;const here=pjsIn(c.f,c.rx,c.ry);
+function endCombat(win){const c=S.G.cb;if(!c)return;if(HOOK)setTimeout(()=>HOOK('end',win),0);const here=pjsIn(c.f,c.rx,c.ry);
   for(const e of entsIn(c.f,c.rx,c.ry)){const s=eSheet(e),o=eObj(e);if(o){delete o.brn;delete o.prov;delete o.ben;delete o.bou;delete o.par;delete o.bfU}if(s){for(const k of ['par','parV','parR','bou','bouV','ben','benH','benD','pierre','pierreV','aura','auraR','ripRd'])delete s.bf[k];delete s.unl}}
   if(win){addLog(`Victoire !${objDone(c.f,c.rx,c.ry)?'':' L’XP reste en attente : terminez les objectifs de la salle.'}`);
     // fin du combat : les PJ, mercenaires et PNJ alliés à terre se relèvent avec 1 PV
@@ -722,7 +761,7 @@ function endCombat(win){const c=S.G.cb;if(!c)return;const here=pjsIn(c.f,c.rx,c.
   S.G.cb=null}
 function tickBuffs(s){for(const k of ['par','bou','ben','pierre','hidT'])if(s.bf[k]>0){s.bf[k]--;if(!s.bf[k]){delete s.bf[k];if(k==='hidT')delete s.bf.hid}}}
 // effets au début du tour d'une entité ; renvoie false si elle meurt
-function turnStart(e){const o=eObj(e),s=eSheet(e);
+function turnStart(e){if(HOOK)HOOK('turn',e);const o=eObj(e),s=eSheet(e);
   if(!s&&o)for(const k of ['ben','bou','par'])if(o[k]){o[k].t--;if(o[k].t<=0)delete o[k]}
   if(acidHit(e,o.x,o.y,'reste dans'),!eAlive(e))return false;
   if(o.brn>0){o.brn--;o.burnt=1;addLog(`${eName(e)} brûle (2 dégâts).`);hurt(e,2,null);if(!eAlive(e))return false}
@@ -1003,7 +1042,7 @@ async function trollTurn(e,c,o,tg){const ms=monStats(o.t,o.lv),r=ms.mr,ai=ms.ai,
     attack(e,target,{roll:rollDice(2,6),verb:'frappe de sa massue'});return end()}
   attack(e,target,{verb:'frappe de son marteau'});return end()}
 // ---- IA des créatures à fiche (rats pour l'instant) : cible au score + 1d6, règle du 1d6 au contact, placement, jets de compétences ----
-const aiLog=t=>{const L=S.G.ailog=S.G.ailog||[];L.push(String(t).slice(0,160));while(L.length>40)L.shift()};
+const aiLog=t=>{if(HOOK)HOOK('ia',String(t));const L=S.G.ailog=S.G.ailog||[];L.push(String(t).slice(0,160));while(L.length>40)L.shift()};
 const eSk=(e,id)=>{const s=eSheet(e);if(s)return skR(s,id);const o=eObj(e);return o&&e[0]==='m'?((monStats(o.t,o.lv).sk||{})[id]|0):0};
 const eHalf=e=>{const s=eSheet(e),o=eObj(e);return s?s.pv<derive(s).pvMax/2:o.pv<o.mx/2};
 const ePv=e=>{const s=eSheet(e);return s?s.pv:eObj(e).pv};
@@ -1183,7 +1222,8 @@ function doForced(n,v,t){const p=pjOf(n),E2=tgtEnt(t),q=eObj(E2);if(q.sz>1)retur
   pickup(n);if(t.k==='pj')pickup(q.n)}
 function resolveAsk(ok){const a=S.G.ask;if(!a)return;S.G.ask=null;const t={k:'pj',n:a.b};
   if(ok){addLog(`${pname(a.b)} se laisse faire.`);doForced(a.a,a.v,t)}else{addLog(`${pname(a.b)} résiste.`);if(forcedOK(a.a,t))doForced(a.a,a.v,t)}changed()}
-function doAct(n,v,t){
+function doAct(n,v,t){const m=/^sk:([a-z_0-9]+)@(\d)$/.exec(String(v));if(!m)return doAct0(n,v,t);RKO={id:m[1],r:+m[2]};try{return doAct0(n,'sk:'+m[1],t)}finally{RKO=null}}
+function doAct0(n,v,t){
   const p=pjOf(n),s=sh(n);
   if(!s.ok){fail('Crée d’abord ton personnage (bouton Fiche).');return changed()}
   if(t){if(!options(n,t).some(o=>o.v===v)){fail('Action impossible d’ici.');return changed()}}
@@ -1815,8 +1855,8 @@ function drawMini(){
 
 // ================= interface =================
 let rq=0;
-function render(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(!S.G)return;computeView();syncBubbles();draw();ui();if($('map').classList.contains('on'))drawMini()})}
-function ui(){
+function render(){if(S.G)autoSel();if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(!S.G)return;computeView();syncBubbles();draw();ui();if($('map').classList.contains('on'))drawMini()})}
+function ui(){try{turnPanelUI()}catch(err){oops(err)}
   const {f,rx,ry}=S.view,room=roomOf(f,rx,ry);
   $('cFloor').textContent=f+1;$('cGroup').textContent=gname(room.g);
   const L=LAYOUTS[room.layout]||LAYOUTS.vide;$('cLayout').innerHTML=`<b>${L[0]}</b> · salle ${rx+1}·${ry+1}`+(isMJ()?` · ${isRes(f,rx,ry)?'résolue':'irrésolue'}`:'');
@@ -2033,10 +2073,13 @@ function iniUI(){const box=$('ini'),c=S.G.cb;
   const N=c.ord.length,seq=[];for(let k=0;k<N;k++)seq.push(c.ord[(c.i+k)%N]);
   const ring=e=>e[0]==='p'?COLORS[e[1]-1]:eSide(e)==='pj'?'#7bd07b':eSide(e)==='foe'?'#d0574a':'#c8c2b4';
   const tok=e=>{const s=eSheet(e),o=eObj(e),id=s?s.img:o&&MONSTERS[o.t]&&MONSTERS[o.t].img;return id?`background-image:url('assets/tok/${id}.webp')`:`background:${e[0]==='m'?MONSTERS[o.t].col:'#555'}`};
-  let h=`<div class="bar"><span class="rd">Tour <b>${c.rd}</b></span>`;
+  if(lsGet('gb_inimini')==='1'){const e=seq.find(x=>eObj(x));const h=`<div class="bar mini" data-tog="1" title="Afficher l’ordre du tour"><span class="rd">Tour <b>${c.rd}</b></span>${e?`<div class="tk sm" style="${tok(e)};border-color:${ring(e)}"></div><span class="nm1">${esc(eName(e))}</span>`:''}<span class="tg">▾</span></div>`;
+    box.classList.add('on');if(box.dataset.h!==h){box.innerHTML=h;box.dataset.h=h}return}
+  let h=`<div class="bar"><button class="tg" data-tog="1" title="Réduire">▴</button><span class="rd">Tour <b>${c.rd}</b></span>`;
   seq.forEach((e,k)=>{if(!eObj(e))return;const out=!eAlive(e)||!eIn(e,c.f,c.rx,c.ry),o=eObj(e);
     h+=(k?'<span class="sep">›</span>':'')+`<div class="it${k===0?' cur':''}${out?' out':''}"><div class="tk" style="${tok(e)};border-color:${ring(e)}">${eSheet(e)&&eSheet(e).img||(e[0]==='m'&&MONSTERS[o.t].img)?'':esc(eName(e)[0])}</div><div class="nm">${esc(eName(e))}${o.calm>0?' (calme)':''}</div></div>`});
   h+='</div>';box.classList.add('on');if(box.dataset.h!==h){box.innerHTML=h;box.dataset.h=h}}
+$('ini').addEventListener('click',ev=>{if(!ev.target.closest('[data-tog]'))return;lsSet('gb_inimini',lsGet('gb_inimini')==='1'?'0':'1');$('ini').dataset.h='';iniUI()});
 // ---- menu Action / Social (en haut à droite) ----
 let PICK=null; // action en attente de sa cible : {v,label,self}
 let ZPREV=null; // tactile : case visée par un sort de zone, en attente de confirmation
@@ -2232,6 +2275,68 @@ $('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
   if(b.dataset.m==='nrm'){closeMenu();removeNpc(t.id);return}
   const n=t.n;if(b.dataset.a==='ctl'&&!pjOf(n).ctl){pjAct(n,'ctl');S.sel=n;S.follow=n;flash(`Touchez une case pour déplacer PJ ${n}.`);return}pjAct(n,b.dataset.a)});
 
+// ==== combat au toucher : menu de la case, rang des compétences, fin de tour guidée, anti double clic, sablier ====
+let LASTIN=0,BUSY=0,AUTOEND=null,CMX=null;
+const tapOk=()=>{const t=Date.now();if(t-LASTIN<600)return false;LASTIN=t;return true};
+// toute action d'interface : sablier affiché, puis calcul après l'affichage
+function busy(fn){if(BUSY&&Date.now()-BUSY<2500)return;BUSY=Date.now();const g=$('hg');g.classList.add('on');setTimeout(()=>{try{fn()}catch(err){oops(err)}finally{BUSY=0;g.classList.remove('on')}},30)}
+// erreur inattendue : message visible au lieu d'un écran figé
+function oops(err){console.error(err);try{flash('Erreur : '+String(err&&err.message||err).slice(0,120))}catch(e){}}
+addEventListener('error',e=>oops(e.error||e.message));addEventListener('unhandledrejection',e=>oops(e.reason));
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||!e.isTrusted)return;if((BUSY&&Date.now()-BUSY<2500)||!tapOk()){e.stopPropagation();e.preventDefault()}},true);
+const myTurn=n=>{const c=S.G&&S.G.cb,p=n&&pjOf(n);return !!(c&&p&&p.on&&isCur(n)&&!p.mc&&(isMJ()||S.slot===n))};
+const skBase=v=>v.startsWith('sk:')?v.slice(3).split('@')[0]:null;
+function cmTarget(t,x,y){return t||{k:'cell',x,y}}
+// actions possibles sur la case : sans déplacement, puis avec déplacement (case atteignable la moins chère)
+function cmActions(n,T0){const p=pjOf(n),c=S.G.cb,now=options(n,T0).filter(o=>o.v!=='go'),later={};
+  if(c.pm>=1){const ox=p.x,oy=p.y;try{for(const q of reachCells(['p',n],c.pm)){if(!q.c)continue;p.x=q.x;p.y=q.y;
+    for(const o of options(n,T0)){if(o.v==='go'||now.some(a=>a.v===o.v))continue;if(!later[o.v]||q.c<later[o.v].c)later[o.v]={...o,x:q.x,y:q.y,c:q.c}}}}finally{p.x=ox;p.y=oy}}
+  return {now,later:Object.values(later)}}
+function combatMenu(n,x,y,t,cx,cy){const m=$('menu'),p=pjOf(n),c=S.G.cb,T0=cmTarget(t,x,y),{now,later}=cmActions(n,T0);MT=null;
+  CMX={n,x,y,t:T0,now,later};
+  let h=`<h2>${t?esc(t.k==='mon'?mname(monById(t.id)):t.k==='npc'?npcById(t.id).s.nm:t.k==='pj'?pname(t.n):'Case'):'Case '+x+','+y}</h2>`;
+  if(t&&t.k==='mon'){const q=monById(t.id),ms=monStats(q.t,q.lv);h+=`<div class="cmi">PV ${q.pv}/${q.mx} · Défense ${ms.def}</div>`}
+  h+=`<div class="cmi">${esc(pname(n))} · ${fmt(c.pm)} PM${c.act?' · action':''}${c.bon?' · action bonus':''}</div>`;
+  if(!t){const r=pathFor(n,x,y);if(r&&r.cost>0){if(r.cost<=c.pm)h+=`<button data-x="move">Se déplacer ici (${fmt(r.cost)} PM)</button>`;
+    else if(c.act&&r.cost<=c.pm+5)h+=`<button data-x="dash">Courir et se déplacer ici (${fmt(r.cost)} PM, +5 PM, utilise l’action)</button>`;
+    else h+=`<div class="cmi">Trop loin : ${fmt(r.cost)} PM.</div>`}}
+  if(now.length)h+=`<h3>Sans déplacement</h3>`+now.map((o,i)=>`<button data-x="now" data-i="${i}">${esc(o.label)}</button>`).join('');
+  if(later.length)h+=`<h3>Avec déplacement</h3>`+later.map((o,i)=>`<button data-x="later" data-i="${i}">${esc(o.label)} <small>(${fmt(o.c)} PM)</small></button>`).join('');
+  if(t&&now.length+later.length===0&&t.k!=='cell')h+=`<div class="cmi">Aucune action possible ce tour.</div>`;
+  m.innerHTML=h+`<button data-x="end">Fin du tour</button><button data-x="close">Fermer</button>`;m.classList.add('on');const sw=$('stage').clientWidth,shh=$('stage').clientHeight;
+  m.style.left=Math.min(Math.max(8,cx+12),sw-250)+'px';m.style.top=Math.min(Math.max(8,cy-20),shh-m.offsetHeight-8)+'px'}
+// exécution : locale (MJ / partie locale) ou demande au MJ
+function cmRun(mode,o,v){const {n,x,y,t}=CMX,T=t.k==='cell'&&mode!=='move'&&mode!=='dash'?t:t;
+  if(isMJ()){if(mode==='now')doAct(n,v,T);else if(mode==='later')orderMove(n,o.x,o.y,{act:v,t:T});else if(mode==='move')orderMove(n,x,y);else if(mode==='dash'){doAct(n,'dash',null);orderMove(n,x,y)}else if(mode==='end')doAct(n,'end',null);changed()}
+  else{if(mode==='now')req('act',{v,t:T});else if(mode==='later')req('moveact',{x:o.x,y:o.y,v,t:T});else if(mode==='move')req('move',{x,y});else if(mode==='dash')req('dashmove',{x,y});else if(mode==='end')req('self',{v:'end'})}}
+// description avec les valeurs du personnage : « FOR/2 + 2 » devient « 8 » (résultat, pas le calcul)
+function descCalc(sh0,txt){let t=String(txt).replace(/\b(FOR|DEX|CON|INT|SAG)(?:\/(\d))?/g,(m,k,d)=>String(Math.floor(car(sh0,k.toLowerCase())/(d?+d:1))));
+  for(let i=0;i<4;i++)t=t.replace(/(\d+) \+ (\d+)(?![d\d])/g,(m,a,b)=>String(+a+ +b));return t}
+// panneau des rangs : R1 au rang appris, coût, PP disponibles, portée, description
+function rankPanel(mode,o){const {n,t}=CMX,s=sh(n),id=skBase(o.v),K=SKILLS[id],R=skAll(s)[id]|0,p=pjOf(n);
+  let h=`<div class="ch"><h2>${esc(K.nom)}</h2><span class="sp"></span><button data-r="x">Fermer</button></div><div class="cmi">${mode==='later'?`Après un déplacement de ${fmt(o.c)} PM · `:''}${s.pp} PP disponibles</div>`;
+  for(let r=1;r<=R;r++){RKO={id,r};let ok=false;const ox=p.x,oy=p.y;try{if(mode==='later'){p.x=o.x;p.y=o.y}ok=options(n,t).some(q=>q.v==='sk:'+id)}finally{p.x=ox;p.y=oy;RKO=null}
+    const cst=ppCost(id,r),rg=skVal(id,'rg',r);
+    h+=`<button data-r="${r}" ${ok?'':'disabled'}><b>R${r}</b> · ${cst?cst+' PP / '+s.pp:'gratuit'}${rg?' · portée '+rg+(rg>1?' cases':' case'):K.melee?' · au contact':''}<span class="rd">${esc(descCalc(s,skVal(id,'desc',r)))}</span></button>`}
+  const w=$('rkp');w.innerHTML=h;w.classList.add('on');w.onclick=e=>{const b=e.target.closest('button');if(!b)return;const r=b.dataset.r;w.classList.remove('on');if(r==='x')return;
+    busy(()=>cmRun(mode,o,'sk:'+id+'@'+r))}}
+$('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.dataset.x||!CMX)return;e.stopImmediatePropagation();const k=b.dataset.x;closeMenu();if(k==='close')return;
+  const o=k==='now'?CMX.now[b.dataset.i]:k==='later'?CMX.later[b.dataset.i]:null;
+  if(o&&o.v.startsWith('sk:')&&(skAll(sh(CMX.n))[skBase(o.v)]|0)>1)return rankPanel(k,o);
+  busy(()=>cmRun(k,o,o&&o.v))},true);
+// fin de tour guidée : action principale utilisée → actions bonus restantes, PM restants, Fin du tour
+function turnPanelUI(){const w=$('tpan');if(!w||!S.G)return;const n=ctrl(),c=S.G.cb;
+  if(!myTurn(n)||c.act||PATH[n]||CR||PICK||BUSY||(S.G.over)){w.classList.remove('on');w.dataset.h='';return}
+  const s=sh(n),bon=selfOptions(n).filter(o=>o.v!=='end'&&(o.v.startsWith('use:')||(o.v.startsWith('sk:')&&SKILLS[o.v.slice(3)].bonus)));
+  if(c.bon)for(const id in skAll(s)){const K=SKILLS[id];if(!K||!K.bonus||K.k==='soi'||s.pp<skPP(s,id)||usesLeft(s,id)<=0)continue;bon.push({v:'sk:'+id,pick:1,label:`${K.nom} R${skR(s,id)} — touche une cible`})}
+  const key=c.rd+':'+c.i;
+  if(!bon.length&&c.pm<1){w.classList.remove('on');if(AUTOEND!==key){AUTOEND=key;setTimeout(()=>{if(myTurn(n)&&!S.G.cb.act&&S.G.cb.rd+':'+S.G.cb.i===key){if(isMJ())doAct(n,'end',null);else req('self',{v:'end'})}},500)}return}
+  const h=`<div class="cmi">Action utilisée${c.pm>=1?` · tu peux encore te déplacer de ${fmt(c.pm)} PM`:''}</div><button class="pri" data-t="end">Fin du tour</button>${bon.length?'<h3>Actions bonus</h3>':''}${bon.map((o,i)=>`<button data-t="${i}">${esc(o.label)}</button>`).join('')}`;
+  w.classList.add('on');if(w.dataset.h!==h){w.innerHTML=h;w.dataset.h=h;w.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.t;
+    if(t==='end')return busy(()=>{if(isMJ())doAct(n,'end',null);else req('self',{v:'end'})});const o=bon[t];if(!o)return;
+    if(o.pick){PICK={v:o.v,label:o.label};flash('Touche la cible de l’action bonus.');w.classList.remove('on');return render()}
+    busy(()=>{if(isMJ())doAct(n,o.v,null);else req('self',{v:o.v})})}}}
+
 // ---- entrées plateau ----
 let down=null,drag=false,hover=null,pinch=null;const PTS=new Map();
 const cellAt=(cx,cy)=>{const b=cv.getBoundingClientRect(),x=Math.floor((cx-b.left-cam.x)/TS),y=Math.floor((cy-b.top-cam.y)/TS);return(x>=0&&y>=0&&x<RW&&y<RH)?[x,y]:null};
@@ -2249,14 +2354,14 @@ cv.addEventListener('pointermove',e=>{
     if(drag){cam.x=down.cx+dx;cam.y=down.cy+dy;clampCam();draw()}return}
   if(e.pointerType==='mouse'){const c=cellAt(e.clientX,e.clientY);if(String(c)!==String(hover)){hover=c;draw()}}});
 const endPtr=e=>{PTS.delete(e.pointerId);if(PTS.size<2&&pinch){pinch=null;down=null;return}
-  if(down&&!drag&&e.type==='pointerup'){const c=cellAt(e.clientX,e.clientY);if(c)tap(c,e)}
+  if(down&&!drag&&e.type==='pointerup'){const c=cellAt(e.clientX,e.clientY);if(c&&!(BUSY&&Date.now()-BUSY<2500)&&tapOk()){const ev={clientX:e.clientX,clientY:e.clientY,pointerType:e.pointerType};busy(()=>tap(c,ev))}}
   if(!PTS.size){down=null;drag=false;cv.classList.remove('drag')}draw()};
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
 cv.addEventListener('pointerleave',()=>{if(hover){hover=null;draw()}});
 function guardAt(f,rx,ry,x,y){return roomOf(f,rx,ry).guards.find(g=>g.x===x&&g.y===y&&!opened(S.D.links[g.link]))}
 function tap([x,y],e){
   if(!S.G)return;const {f,rx,ry}=S.view;
-  if($('menu').classList.contains('on')){closeMenu();return}
+  if($('menu').classList.contains('on')){closeMenu();if(!myTurn(S.role==='pj'?S.slot:S.sel))return} // en combat : un autre toucher ouvre directement le menu de la nouvelle case
   if(PICK){const n=ctrl(),v=PICK.v,p=pjOf(n);
     if(PICK.self){PICK=null;ZPREV=null;if(p&&p.x===x&&p.y===y){if(isMJ())doAct(n,v,null);else req('self',{v})}else flash('Action annulée.');return render()}
     const zp=isZonePick(n),t=zp?{k:'cell',x,y}:targetAt(f,rx,ry,x,y),ok=t&&options(n,t).some(o=>o.v===v);
@@ -2273,6 +2378,7 @@ function tap([x,y],e){
     placeMon(S.place.t,S.place.lv,f,rx,ry,x,y);return}
   const t=targetAt(f,rx,ry,x,y),b=$('stage').getBoundingClientRect(),cx=e.clientX-b.left,cy=e.clientY-b.top;
   const actor=S.role==='pj'?S.slot:S.sel,ap=actor&&pjOf(actor),here=ap&&ap.on&&ON(ap,f,rx,ry);
+  if(here&&myTurn(actor)&&!ap.ctl&&(!t||['mon','npc'].includes(t.k)||(t.k==='pj'&&t.n!==actor)))return combatMenu(actor,x,y,t,cx,cy);
   if(t){
     if(t.k==='pj'&&t.n===actor&&!isMJ()&&!options(actor,t).length)return;
     if(t.k==='guard'&&here){if(isMJ())return approach(actor,x,y,{guard:t.l});if(ap.ctl)return flash('Le MJ contrôle vos mouvements.');return req('talk',{l:t.l})}
@@ -2351,15 +2457,117 @@ function localGame(o){const seed=cleanSeed(o.seed||'')||rnd(WORDS)+Math.floor(Ma
 $('lbClose').onclick=()=>showLobby(false);
 $('lbQuit').onclick=async()=>{if(NR){try{await NR.leave()}catch(e){}NR=null}location.href='index.html'};
 $('bLobby').onclick=()=>{S.joinedOk=1;showLobby(true);lobbyMsg(S.role==='mj'?'Quitter ferme la partie pour tout le monde.':'')};
+// ==== salle d'essai (page essai.html → jeu.html?a=essai) : salle vide, créatures choisies, historique tour par tour ====
+const ESSAI={H:[],rd:0,prev:null,t0:null};
+function essaiGame(){let cfg=null;try{cfg=JSON.parse(lsGet('gb_essai')||'null')}catch(e){}
+  if(!cfg||!cfg.pj||!cfg.pj.length)return lobbyMsg('Aucune salle d’essai préparée. Ouvre essai.html.');
+  const re=new URLSearchParams(location.search).get('re')==='1';
+  S.essai=cfg;S.dj='';S.code='';lobbyMsg('Préparation de la salle d’essai…');
+  setTimeout(()=>{const seed=cleanSeed(cfg.seed||'')||('essai'+Math.floor(Math.random()*99999));startGame(seed,'local',false);const G=S.G,f=Math.max(0,Math.min(S.D.floors.length-1,(cfg.f|0)-1));
+    G.dif=cfg.dif==null?2:cfg.dif;G.log=[];
+    const fl=S.D.floors[f],ok=fl.rooms.filter(r=>r&&r.doors&&r.doors.w&&!r.stair&&!r.lever&&!(r.items||[]).length&&!(r.guards||[]).length&&!isTavRoom(f,r.x,r.y)&&!safeRoom(f,r.x,r.y)),room=pickR(ok.length?ok:fl.rooms.filter(r=>r&&r.doors));
+    const kinds=[...new Set(fl.rooms.filter(r=>r).map(r=>r.kind))];room.kind=pickR(kinds);room.doors={n:0,e:0,s:0,w:1};room.items=[];room.guards=[];room.tiles=null;room.stair=null;room.lever=null;
+    const rx=room.x,ry=room.y,spots=[];for(let x=1;x<=3;x++)for(let y=6;y<=11;y++)spots.push([x,y]);
+    cfg.pj.forEach((c,i)=>{if(i>7)return;G.ch[i]=newSheet();const p=G.pj[i],[x,y]=spots[i];Object.assign(p,{on:1,f,rx,ry,x,y,mc:c.merc?1:0,tg:0,ctl:0,peer:null})});
+    G.pj.forEach((p,i)=>{if(i>=cfg.pj.length){p.on=0;G.ch[i]=null}});G.pj[0].mc=0;
+    VIS[f].add(ry*FW+rx);S.view={f,rx,ry};S.sel=1;ESSAI.room=room;ESSAI.f=f;
+    history.replaceState(null,'',location.pathname+'?a=essai');lobbyMsg('');showLobby(false);essaiButtons();
+    const last=essaiLast();if(re&&last){essaiLoad(last);essaiStart()}else{essaiMsg('Crée chaque personnage (👤), équipe-le (🎒), puis lance le combat (⚔).');openCreate('pj',1)}
+    changed()},30)}
+const essaiLast=()=>{try{const o=JSON.parse(lsGet('gb_essai_last')||'null');return o&&o.sheets&&o.sheets.length===S.essai.pj.length?o:null}catch(e){return null}};
+function essaiLoad(last){last.sheets.forEach((s,i)=>{S.G.ch[i]=Object.assign(newSheet(),JSON.parse(JSON.stringify(s)))});changed()}
+// niveau choisi : appliqué dès que l'identité est validée (points de caractéristiques et de compétences du niveau)
+const essaiBase0=baseSheet;baseSheet=function(n,o){const r=essaiBase0(n,o);if(r&&S.essai){const c=S.essai.pj[n-1],s=sh(n),t=Math.max(1,Math.min(20,(c&&c.lv)|0||1));
+  while(s.lv<t){s.lv++;const g=raceGain(s.r,s.lv);s.pc+=g[0];s.pk+=g[1]}s.xp=0;const d=derive(s);s.pv=d.pvMax;s.pp=d.ppMax}return r};
+function essaiStart(){const G=S.G,f=ESSAI.f,room=ESSAI.room,rx=room.x,ry=room.y,cfg=S.essai,n=cfg.pj.length;
+  const miss=G.ch.slice(0,n).map((s,i)=>s&&s.ok?null:pname(i+1)).filter(Boolean);if(miss.length)return flash('Fiche à créer : '+miss.join(', ')+'.');
+  if(G.cb)return;G.ch.slice(0,n).forEach(s=>{const d=derive(s);s.pv=d.pvMax;s.pp=d.ppMax;s.ko=0;s.bf={}});
+  lsSet('gb_essai_last',JSON.stringify({sheets:G.ch.slice(0,n)}));closeCreate();$('essaiInv').classList.remove('on');
+  const t=tilesOf({f,rx,ry}),used=new Set(),free=(x,y)=>x>16&&x<RW-1&&y>0&&y<RH-1&&t[y*RW+x]===T.FLOOR&&!used.has(y*RW+x);
+  for(const m of cfg.mo||[]){const ms=monStats(m.t,m.lv),z=ms.sz||1,cand=[];for(let y=1;y<RH-z;y++)for(let x=17;x<RW-z;x++){let g=1;for(let a=0;a<z;a++)for(let b=0;b<z;b++)if(!free(x+a,y+b))g=0;if(g)cand.push([x,y])}
+    if(!cand.length)continue;const [x,y]=pickR(cand);for(let a=0;a<z;a++)for(let b=0;b<z;b++)used.add((y+b)*RW+x+a);placeMon(m.t,m.lv,f,rx,ry,x,y)}
+  G.log=[];ESSAI.H=[];ESSAI.rd=0;ESSAI.prev=null;ESSAI.t0=new Date();ESSAI.xp0=G.ch.map(s=>s?s.xp+s.lv*1e6:0);
+  essaiHead(cfg,f,room);HOOK=essaiHook;essaiMsg('');essaiBarUI();startCombat(f,rx,ry);changed()}
+const essaiW=s=>ESSAI.H.push(s);
+function essaiHead(cfg,f,room){const k=f+1,D=difOf(),n=cfg.pj.length,fp=(cfg.mo||[]).reduce((a,m)=>a+fpVs(m.t,m.lv,k),0);
+  essaiW(`# Salle d’essai — ${ESSAI.t0.toLocaleString('fr-FR')}\n`);
+  essaiW(`- Étage **${k}** · difficulté **${D.nom}** · décor : ${room.kind} · graine : ${S.D.seed}`);
+  essaiW(`- Budget : 0,7 × ${n} × ${String(D.k).replace('.',',')} = **${(0.7*n*D.k).toFixed(2).replace('.',',')} FP** · créatures : **${fp.toFixed(2).replace('.',',')} FP**\n`);
+  essaiW('## Personnages\n');
+  cfg.pj.forEach((c,i)=>{const s=S.G.ch[i];if(!s)return;const d=derive(s);
+    essaiW(`- **${s.nm||('PJ '+(i+1))}**${c.merc?' (mercenaire, IA)':''} — ${s.r} niv. ${s.lv} · ${CARS.map(x=>x.toUpperCase()+' '+car(s,x)).join(', ')} · PV ${d.pvMax} · PP ${d.ppMax} · Déf ${d.def} · Toucher +${d.hit} · PM ${d.pm}`);
+    essaiW(`  - Compétences : ${Object.entries(s.sk).map(([id,r])=>(SKILLS[id]?SKILLS[id].nom:id)+' '+r).join(', ')||'—'}`);
+    essaiW(`  - Équipement : ${EQ_SLOTS.filter(([k])=>s.eq[k]).map(([k,l])=>l+' : '+(ITEMS[s.eq[k]]?ITEMS[s.eq[k]].nom:s.eq[k])).join(' · ')||'—'}`)});
+  essaiW('\n## Créatures\n');
+  for(const m of S.G.mo){const ms=monStats(m.t,m.lv);essaiW(`- **${MONSTERS[m.t].nom}** niv. ${m.lv} (FP ${fpVs(m.t,m.lv,k).toString().replace('.',',')}) · PV ${ms.pv} · Déf ${ms.def} · Toucher +${ms.hit} · PM ${ms.pm} · case ${m.x},${m.y}${ms.sz>1?' (2×2)':''}`)}
+  essaiW('\n## Déroulement')}
+function essaiState(e){const o=eObj(e),s=eSheet(e);if(!o)return'';const st=[];
+  if(s){const d=derive(s);st.push(`PV ${s.pv}/${d.pvMax}`,`PP ${s.pp}/${d.ppMax}`);for(const k in s.bf||{})if(s.bf[k]&&!/[A-Z]|T$/.test(k))st.push(k)}
+  else{st.push(`PV ${o.pv}/${o.mx}`);if(o.pp)st.push(`PP ${o.pp}`);const ms=monStats(o.t,o.lv);if(ms.rage&&o.pv<o.mx/2)st.push('Rage');}
+  for(const k of ['ben','bou','par','prov','down','burnt','calm'])if(o[k])st.push({ben:'Bénédiction',bou:'Bouclier',par:'Parade',prov:'Provoqué',down:'À terre',burnt:'Brûlé',calm:'Calme'}[k]);
+  return st.join(' · ')+` · case ${o.x},${o.y}`}
+function essaiFlushMove(){const p=ESSAI.prev;if(!p)return;const o=eObj(p.e);if(o&&(o.x!==p.x||o.y!==p.y))essaiW(`- Déplacement : ${p.x},${p.y} → ${o.x},${o.y}`);ESSAI.prev=null}
+function essaiHook(kind,t){if(!S.essai)return;if(kind==='log')essaiW('- '+t);else if(kind==='ia')essaiW('  - *IA : '+t+'*');
+  else if(kind==='turn'){const c=S.G.cb,e=t;essaiFlushMove();if(e[0]==='p'&&!pjOf(e[1]).mc){S.sel=S.follow=e[1];if(c)S.autoKey=c.rd+':'+c.i}if(c&&c.rd!==ESSAI.rd){ESSAI.rd=c.rd;essaiW(`\n### Tour ${c.rd}`)}const o=eObj(e);
+    essaiW(`\n**${eName(e)}**${e[0]==='p'&&pjOf(e[1]).mc?' (IA)':e[0]==='p'?'':' (IA)'} — ${essaiState(e)}`);if(o)ESSAI.prev={e,x:o.x,y:o.y}}
+  else if(kind==='end'){essaiFlushMove();const G=S.G,n=S.essai.pj.length;essaiW(`\n## Résultat\n`);essaiW(`- **${t?'Victoire des PJ':'Défaite des PJ'}** en ${ESSAI.rd} tour(s).`);
+    G.ch.slice(0,n).forEach((s,i)=>{if(!s)return;const d=derive(s);essaiW(`- ${s.nm||'PJ '+(i+1)} : ${s.ko?'à terre':'PV '+s.pv+'/'+d.pvMax} · PP ${s.pp}/${d.ppMax} · XP +${s.xp+s.lv*1e6-ESSAI.xp0[i]}`)});
+    const alive=G.mo.filter(m=>m.pv>0);if(alive.length)essaiW('- Créatures restantes : '+alive.map(m=>MONSTERS[m.t].nom+' (PV '+m.pv+'/'+m.mx+')').join(', '))}}
+function essaiExport(){essaiFlushMove();const txt=ESSAI.H.join('\n')+'\n',d=new Date(),z=x=>String(x).padStart(2,'0'),name=`essai-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.md`;
+  let w=$('essaiMd');if(!w){w=document.createElement('div');w.id='essaiMd';w.setAttribute('role','dialog');w.setAttribute('aria-label','Historique');document.body.appendChild(w)}
+  w.innerHTML=`<div class="ch"><h2>Historique (${ESSAI.H.length} lignes)</h2><span class="sp"></span><button data-m="dl">⬇ Télécharger</button><button data-m="cp">Copier</button><button data-m="x">Fermer</button></div><textarea readonly></textarea><p class="sub"></p>`;
+  w.querySelector('textarea').value=txt;w.classList.add('on');const info=w.querySelector('.sub');
+  w.onclick=e=>{const k=e.target.dataset.m;if(k==='x')w.classList.remove('on');
+    else if(k==='cp'){const t=w.querySelector('textarea');t.select();let ok=false;try{ok=document.execCommand('copy')}catch(er){}if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>{info.textContent='Copié.'},()=>{info.textContent=ok?'Copié.':'Copie impossible : sélectionne le texte à la main.'});else info.textContent=ok?'Copié.':'Copie impossible : sélectionne le texte à la main.'}
+    else if(k==='dl'){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/markdown'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);info.textContent='Téléchargement de '+name+' lancé. S’il ne vient pas (aperçu claude.ai), utilise Copier.'}catch(er){info.textContent='Téléchargement bloqué ici : utilise Copier.'}}}}
+// barre de la salle d'essai : choix du personnage, création, équipement, lancement, export
+function essaiMsg(t){ESSAI.msg=t;essaiBarUI()}
+function essaiButtons(){const d=document.createElement('div');d.id='essaiBar';document.body.appendChild(d);
+  const v=document.createElement('div');v.id='essaiInv';v.setAttribute('role','dialog');v.setAttribute('aria-label','Équipement libre');document.body.appendChild(v);
+  d.addEventListener('change',e=>{if(e.target.dataset.e==='sel'){S.sel=S.follow=e.target.value|0;if(CR)openCreate('pj',S.sel);if(v.classList.contains('on'))essaiInvUI();changed()}});
+  d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.e;
+    if(k==='cr')openCreate('pj',S.sel);else if(k==='inv'){if(!sh(S.sel).ok)return flash('Crée d’abord la fiche.');v.classList.toggle('on');essaiInvUI()}
+    else if(k==='go')essaiStart();else if(k==='md')essaiExport();else if(k==='re')location.href='jeu.html?a=essai&re=1';else if(k==='prep')location.href='essai.html';
+    else if(k==='last'){const l=essaiLast();if(l){essaiLoad(l);essaiMsg('Fiches de la dernière salle reprises.')}}});
+  v.addEventListener('change',essaiInvEv);v.addEventListener('click',essaiInvEv);essaiBarUI()}
+function essaiBarUI(){const d=$('essaiBar');if(!d||!S.G)return;const n=S.essai.pj.length,cb=!!S.G.cb||ESSAI.t0;
+  const opts=S.essai.pj.map((c,i)=>{const s=sh(i+1);return `<option value="${i+1}"${S.sel===i+1?' selected':''}>${s&&s.ok?'✓ ':'✗ '}${esc(s&&s.ok?s.nm:'Perso '+(i+1))}${c.merc?' (IA)':''} · niv. ${c.lv}</option>`}).join('');
+  const h=`<span class="chip"><b>Salle d’essai</b></span><button data-e="md" title="Exporter l’historique">⬇ .md</button>`+(cb?`<button data-e="re" title="Rejouer la même salle avec les mêmes fiches">↻</button>`
+    :`<select data-e="sel" aria-label="Personnage">${opts}</select><button data-e="cr" title="Créer ou faire évoluer la fiche">👤</button><button data-e="inv" title="Équipement et sac libres">🎒</button>${essaiLast()?'<button data-e="last" title="Reprendre les fiches de la dernière salle">📋</button>':''}<button data-e="go" class="pri" title="Placer les créatures et lancer le combat">⚔ Combat</button>`)
+    +`<button data-e="prep" title="Préparer une autre salle">⚙</button>`+(ESSAI.msg?`<span class="em">${esc(ESSAI.msg)}</span>`:'');
+  if(d.dataset.h!==h){d.innerHTML=h;d.dataset.h=h}}
+// équipement libre : objet de base + rareté (0 à 10) par emplacement, sac libre
+const ESLOT={m1:['main'],m2:['bouclier','main'],ar:['armure'],ca:['casque'],bo:['bottes'],am:['amulette'],a1:['anneau'],a2:['anneau']};
+const essaiCode=(b,r)=>r?`${b}.${r}.${1+Math.floor(Math.random()*99999)}`:b;
+function essaiItemSel(k,code,list){const [b,rr]=String(code||'').split('.');
+  return `<select data-e="b" data-k="${k}"><option value="">—</option>${list.map(id=>`<option value="${id}"${id===b?' selected':''}>${esc(BASE_ITEMS[id].nom)}</option>`).join('')}</select>
+    <select data-e="r" data-k="${k}">${Array.from({length:11},(_,r)=>`<option value="${r}"${(rr|0)===r?' selected':''}>${r?'Rareté '+r:'Normal'}</option>`).join('')}</select><button data-e="s" data-k="${k}" title="Autres effets" aria-label="Autres effets">🎲</button>`}
+function essaiInvUI(){const v=$('essaiInv'),s=sh(S.sel);if(!v||!s||!s.ok)return;const d=derive(s),B=Object.keys(BASE_ITEMS);
+  const fx=code=>{const it=ITEMS[code];return it?`<div class="fx">${esc(it.nom)}${it.fx?' : '+it.fx.map(x=>esc(x.lab)).join(', '):''}${it.req&&!meets(s,it.req)?` <span class="warn">⚠ demande ${Object.entries(it.req).map(([k,v])=>k.toUpperCase()+' '+v).join(', ')}</span>`:''}</div>`:''};
+  let h=`<div class="ch"><h2>Équipement — ${esc(s.nm)}</h2><span class="sp"></span><button data-e="x">Fermer</button></div><p class="sub">PV ${d.pvMax} · PP ${d.ppMax} · Défense ${d.def} · Toucher +${d.hit} · ${d.pm} PM</p>`;
+  for(const [sl,lab] of EQ_SLOTS)h+=`<div class="ln"><span>${lab}</span>${essaiItemSel('eq:'+sl,s.eq[sl],B.filter(id=>ESLOT[sl].includes(BASE_ITEMS[id].slot)&&!(sl==='m2'&&BASE_ITEMS[id].h2)))}</div>${fx(s.eq[sl])}`;
+  h+=`<h3>Sac (${s.bag.length}/${BAG})</h3>`;s.bag.forEach((id,i)=>{h+=`<div class="ln"><span>${i+1}</span><span>${esc(ITEMS[id]?ITEMS[id].nom:id)}</span><button data-e="bd" data-k="${i}" aria-label="Retirer">✕</button></div>`});
+  if(s.bag.length<BAG)h+=`<div class="ln"><span>Ajouter</span>${essaiItemSel('bag',ESSAI.bagPick||'potion_soin',B)}<button data-e="ba">+</button></div>`;
+  if(v.dataset.h!==h){v.innerHTML=h;v.dataset.h=h}}
+function essaiInvEv(e){const t=e.target,k=t.dataset.e,key=t.dataset.k,s=sh(S.sel);if(!k||!s)return;if(e.type==='click'&&t.tagName==='SELECT')return;
+  if(k==='x'){$('essaiInv').classList.remove('on');return}
+  const get=()=>key==='bag'?(ESSAI.bagPick||'potion_soin'):s.eq[key.slice(3)],put=c=>{if(key==='bag')ESSAI.bagPick=c;else{const sl=key.slice(3);if(c)s.eq[sl]=c;else delete s.eq[sl];if(sl==='m1'&&c&&BASE_ITEMS[c.split('.')[0]].h2)delete s.eq.m2}};
+  if(k==='b'&&e.type==='change'){const r=String(get()||'').split('.')[1]|0;put(t.value?essaiCode(t.value,r):'')}
+  else if(k==='r'&&e.type==='change'){const b=String(get()||'').split('.')[0];if(b)put(essaiCode(b,t.value|0))}
+  else if(k==='s'){const v=String(get()||'').split('.');if(v[1])put(essaiCode(v[0],v[1]|0))}
+  else if(k==='ba'){if(s.bag.length<BAG)s.bag.push(ESSAI.bagPick||'potion_soin')}
+  else if(k==='bd'){s.bag.splice(key|0,1)}else return;
+  const d=derive(s);s.pv=d.pvMax;s.pp=d.ppMax;essaiInvUI();changed()}
 function boot(){const q=new URLSearchParams(location.search),a=q.get('a'),via=q.get('via')||lsGet('gb_via')||(window.claude?'nav':'srv');
   if(q.get('srv'))lsSet('gb_srv',q.get('srv'));
   if(a==='host')return hostGame({via,seed:q.get('seed'),code:q.get('code'),auto:q.get('auto')});
   if(a==='test')return hostGame({via:'nav',seed:'essai1',code:'test',auto:'0',test:1});
+  if(a==='essai')return essaiGame();
   if(a==='local')return localGame({seed:q.get('seed'),auto:q.get('auto')});
   if(q.get('dj'))return joinGame({via,dj:q.get('dj')});
   lobbyMsg('Aucune partie à ouvrir.');}
 const ro=new ResizeObserver(()=>layout());ro.observe($('stage'));layout();showLobby(true);boot();
-window.GBdebug={turnStart,shieldBash,mimicSpit,contaminate,acidAt,spawnGroupOf,rollChests,sheetDo,derive,attack,kick,ITEMS,car,sh,pjOf,mjDo,mjLevel,mjGive,tryExit,isTavRoom,dropAt,take,spawnRoom,leaveRoom,newRun,hurt,giveItem,S,req,orderMove,teleport,dlgAct,approach,pjAct,doAct,options,selfOptions,targetAt,placeMon,placeNpc,buy,openShop,rest,advance,openCreate,view:()=>({cx:cam.x,cy:cam.y,TS})};
+window.GBdebug={cm:(n,t)=>cmActions(n,t),turnStart,shieldBash,mimicSpit,contaminate,acidAt,spawnGroupOf,rollChests,sheetDo,derive,attack,kick,ITEMS,car,sh,pjOf,mjDo,mjLevel,mjGive,tryExit,isTavRoom,dropAt,take,spawnRoom,leaveRoom,newRun,hurt,giveItem,S,req,orderMove,teleport,dlgAct,approach,pjAct,doAct,options,selfOptions,targetAt,placeMon,placeNpc,buy,openShop,rest,advance,openCreate,view:()=>({cx:cam.x,cy:cam.y,TS})};
 }
 </script>
 </body>
