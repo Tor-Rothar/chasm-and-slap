@@ -83,15 +83,15 @@ try{const o=JSON.parse(localStorage.getItem('gb_essai_ui2')||'null');if(o&&o.pj)
 function addChar(merc){if(C.pj.length>=8)return msg('8 personnages au plus.');C.pj.push({merc:merc?1:0,lv:C.f});draw()}
 const msg=t=>{$('msg').textContent=t||''};
 const n2=x=>(Math.round(x*100)/100).toString().replace('.',',');
-const fpOf=m=>G.fpVs(m.t,m.lv,C.f);
+const fpOf=m=>G.fpAbs(m.t,m.lv); // échelle absolue : PJ de niveau 1 sans objet magique = 1 FP
 function save(){try{localStorage.setItem('gb_essai_ui2',JSON.stringify(C))}catch(e){}}
 function drawPJs(){$('pjs').innerHTML=C.pj.map((p,i)=>`<div class="mon"><span>${p.merc?'Mercenaire':'PJ'} ${i+1}</span>
   <select data-pr="${i}" aria-label="Rôle"><option value="0"${!p.merc?' selected':''}>PJ (toi)</option><option value="1"${p.merc?' selected':''}>Mercenaire</option></select>
   <label style="display:flex;gap:4px;align-items:center;font-size:13px">Niv.<input type="number" min="1" max="20" value="${p.lv}" data-pl="${i}" style="width:60px"></label>
   <button class="sm" data-pd="${i}" aria-label="Retirer">✕</button></div>`).join('')||'<p class="mute">Ajoute au moins un PJ.</p>'}
-function drawHead(){const n=C.pj.length,d=DIFS[C.dif],b=0.7*n*d[1],t=C.mo.reduce((a,m)=>a+fpOf(m),0);
+function drawHead(){const n=C.pj.length,d=DIFS[C.dif],P=G.fpPJ(C.f),b=0.7*P*n*d[1],t=C.mo.reduce((a,m)=>a+fpOf(m),0);
   $('bud').textContent=n2(b)+' FP';const e=$('tot');e.textContent=n2(t)+' FP';e.className='fp '+(!C.mo.length?'':t>b*1.1?'hi':t<b*0.8?'lo':'ok');
-  $('budTxt').textContent=`0,7 × ${n} personnage(s) × ${String(d[1]).replace('.',',')} (${d[0]}) · ${C.mo.length} créature(s), ${Math.min(12,Math.ceil(1.5*Math.max(1,n)))} au plus en tirage auto · niveau de référence : ${C.f}`}
+  $('budTxt').textContent=`0,7 × ${n2(P)} FP (PJ équipé de l’étage ${C.f}) × ${n} personnage(s) × ${String(d[1]).replace('.',',')} (${d[0]}) · ${C.mo.length} créature(s), ${Math.min(12,Math.ceil(1.5*Math.max(1,n)))} au plus en tirage auto · niveau de référence : ${C.f}`}
 function drawMons(){$('mons').innerHTML=C.mo.map((m,i)=>`<div class="mon"><span>${esc(G.MONSTERS[m.t].nom)}${G.MONSTERS[m.t].sz>1?' (2×2)':''}</span><input type="number" min="1" max="20" value="${m.lv}" data-ml="${i}"><span>${n2(fpOf(m))} FP</span><button class="sm" data-md="${i}" aria-label="Retirer">✕</button></div>`).join('')||'<p class="mute">Aucune créature.</p>'}
 function draw(){$('f').value=C.f;$('dif').value=C.dif;$('seed').value=C.seed||'';drawHead();drawMons();drawPJs();save()}
 

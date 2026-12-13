@@ -20,9 +20,10 @@ const NATURES={
   orc:{nom:'Orc',pc:14,pcl:2.4,pkl:0,pvb:6,d:8,fl:[3,15],col:'#5f8a3a',sp:{for:['Orc berserker','orc_for'],dex:['Orc archer','orc_dex'],con:['Orc cuirassé','orc_con']}},
   troll:{nom:'Troll',pc:18,pcl:2.5,pkl:0,pvb:30,d:12,fl:[6,20],col:'#6a7a8a',sz:2,sp:{for:['Troll','troll_for'],con:['Troll cuirassé','troll_con']}},
   mimique:{nom:'Mimique',pc:18,pcl:2.5,pkl:0,pvb:40,d:8,fl:[1,20],col:'#9a6a3a',sp:{con:['Mimique','mimique_con']}},
-  squelette:{nom:'Squelette',pc:10,pcl:2,pkl:0,pvb:4,d:6,rgDex:{d:6,rg:6},fl:[5,14],col:'#d8d2c2',sp:{for:['Squelette guerrier','squelette_for'],dex:['Squelette archer','squelette_dex'],con:['Squelette cuirassé','squelette_for']}},
+  squelette:{nom:'Squelette',pc:10,pcl:2,pkl:0,pvb:4,d:6,rgDex:{d:6,rg:6},fl:[5,14],col:'#d8d2c2',sp:{for:['Squelette guerrier','squelette_for'],dex:['Squelette archer','squelette_dex'],con:['Squelette garde','squelette_for'],int:['Squelette mage','squelette_int']}},
   zombi:{nom:'Zombie',pc:10,pcl:2,pkl:0,pvb:8,d:6,pmB:-1,fl:[8,17],col:'#7a9a5a',sp:{for:['Zombie','zombi_for'],dex:['Zombie vif','zombi_for'],con:['Zombie cuirassé','zombi_con']}},
-  liche:{nom:'Liche',pc:12,pcl:2,pkl:1,pvb:8,d:8,rgDex:{d:8,rg:5},fl:[13,20],col:'#6a3a9a',sp:{for:['Liche guerrière','liche_for'],dex:['Liche mage','liche_int'],con:['Liche cuirassée','liche_sag']}}};
+  cercueil:{nom:'Cercueil maudit',pc:12,pcl:2,pkl:0,pvb:10,d:8,fl:[1,20],col:'#6b4a2a',sp:{int:['Cercueil maudit (lueur)','cercueil_v1'],for:['Cercueil maudit (étreinte)','cercueil_v2']}},
+  liche:{nom:'Liche',pc:12,pcl:2,pkl:1,pvb:8,d:8,rgDex:{d:8,rg:5},fl:[13,20],col:'#6a3a9a',sp:{for:['Liche guerrière','liche_for'],int:['Liche mage','liche_int'],sag:['Liche nécromancienne','liche_sag']}}};
 const SPECS=['for','dex','con'];
 const START_PO=20,CREATE_MAX=10,CAR_MAX=20;
 // objets — slot : emplacement (main, bouclier = seconde main, armure, casque, bottes, amulette, anneau, sac) ; cat : catégorie
@@ -33,7 +34,7 @@ const START_PO=20,CREATE_MAX=10,CAR_MAX=20;
 const BASE_ITEMS={
   dague:{nom:'Dague',slot:'main',cat:'combat',st:['dex'],d:4,rg:1,prix:5,t:1},
   epee_courte:{nom:'Épée courte',slot:'main',cat:'combat',st:['for','dex'],d:6,rg:1,prix:10,t:1},
-  lance:{nom:'Lance',slot:'main',cat:'combat',st:['for'],d:6,rg:2,reach:1,prix:10,t:1},
+  lance:{nom:'Lance',slot:'main',cat:'combat',st:['for'],d:6,rg:2,reach:1,prix:15,t:1},
   epee_longue:{nom:'Épée longue',slot:'main',cat:'combat',h2:1,st:['for'],d:8,rg:1,req:{for:4},prix:15,t:3},
   masse:{nom:'Masse d\'armes',slot:'main',cat:'combat',st:['for'],d:10,rg:1,req:{for:10},prix:25,t:5},
   hache2m:{nom:'Hache à deux mains',slot:'main',cat:'combat',h2:1,st:['for'],d:12,rg:1,req:{for:10},prix:30,t:5},
@@ -42,7 +43,7 @@ const BASE_ITEMS={
   arbalete:{nom:'Arbalète',slot:'main',cat:'distance',h2:1,st:['dex'],d:10,rg:6,reload:1,req:{dex:8,for:4},prix:30,t:7},
   javelot:{nom:'Javelot',slot:'main',cat:'distance',jet:1,st:['for'],d:4,rg:3,prix:5,t:1},
   hachette:{nom:'Hachette',slot:'main',cat:'distance',jet:1,st:['for'],d:4,rg:2,prix:5,t:1},
-  baguette:{nom:'Baguette',slot:'main',cat:'magie',st:['dex'],d:4,rg:1,prix:10,t:1},
+  baguette:{nom:'Baguette',slot:'main',cat:'magie',st:['dex'],d:4,rg:1,prix:5,t:1},
   baton:{nom:'Bâton',slot:'main',cat:'magie',st:['for'],d:6,rg:1,prix:10,t:1},
   livre:{nom:'Livre de magie',slot:'bouclier',cat:'magie',prix:15,t:3},
   bouclier:{nom:'Bouclier',slot:'bouclier',cat:'bouclier',def:1,req:{for:4},prix:5,t:1},
@@ -251,6 +252,18 @@ const SHEETS={
   orc_dex:{fp:.8,pts:[14,2.4],w:{dex:.45,con:.25,for:.15,sag:.15},sk:['frappe_precise','esquive'],ai:'orc_dex',pmBase:4,pvb:6,wd:6,wst:'dex',wrg:4,rage:1,arme:'Arc long'},
   orc_con:{fp:.8,fpM:.8,pts:[14,2.4],w:{con:.45,for:.30,sag:.15,dex:.10},sk:['provocation','parade','robustesse'],ai:'orc_con',pmBase:4,pvb:6,wd:10,wst:'for',defB:4,rage:1,arme:'Masse d’armes, bouclier, cotte de mailles'},
   // trolls : 2 × 2 cases, aussi forts que 3 PJ ; régénération (sauf feu ou acide) ; capacités propres sans PP
+  // squelettes (morts-vivants) : insensibles à la Provocation ; Endurance morbide (niv. 6/10/13/16/19) et Frappe bonus morbide (garde) sans exigence de caractéristique
+  squelette_for:{fp:.5,fpM:1.1,und:1,pts:[10,2],start:{for:6},w:{for:.45,con:.25,dex:.20,sag:.10},sk:['coup_puissant','esquive'],msk:{endurance_morbide:[6,10,13,16,19]},ai:'gob_for',pmBase:3,wd:8,wst:'for',arme:'Épée longue'},
+  squelette_con:{fp:.6,fpM:1.1,und:1,pts:[10,2],start:{con:6},w:{con:.40,for:.30,dex:.15,sag:.15},sk:['maitrise_bouclier'],msk:{frappe_bonus_morbide:[1,3,6,10,15],endurance_morbide:[6,10,13,16,19]},ai:'orc_con',pmBase:3,wd:6,wst:'for',defB:2,arme:'Épée courte, bouclier, cuir'},
+  squelette_dex:{fp:.6,fpM:1.1,und:1,pts:[10,2],start:{dex:6},w:{dex:.45,con:.20,sag:.20,for:.15},sk:['frappe_precise','attaque_sournoise'],msk:{endurance_morbide:[6,10,13,16,19]},ai:'gob_dex',pmBase:3,wd:6,wrg:6,wst:'dex',arme:'Arc long'},
+  squelette_int:{fp:.5,fpM:1.4,und:1,pts:[10,2],start:{int:6},w:{int:.40,sag:.25,con:.20,dex:.15},sk:['trait_feu','trait_magique'],msk:{endurance_morbide:[6,10,13,16,19]},ai:'gob_int',pmBase:3,wd:4,arme:'Bâton'},
+  // liches : monstres (FP 2 à 3) qui n'apparaissent qu'avec leur équipe de squelettes (15 % des salles de leurs groupes) ; capacités par rang (niveaux 1/3/6/10/15)
+  liche_for:{fp:3,fpM:1.4,tune:'mix',und:1,lich:'for',pts:[16,2.5],start:{for:8,dex:6},w:{for:.45,con:.25,dex:.15,sag:.15},sk:['coup_puissant','tourbillon','esquive'],msk:{endurance_liche:[1,3,6,10,15]},ai:'liche_for',pmBase:3,wd:10,wst:'for',arme:'Épée à deux mains maudite'},
+  liche_int:{fp:2.5,fpM:1.3,tune:'pv',caster:1,und:1,lich:'int',pts:[16,2.5],start:{int:8,sag:4},w:{int:.40,sag:.30,con:.20,dex:.10},sk:['trait_feu','boule_feu','bouclier_arcanique','trait_magique'],msk:{endurance_liche:[1,3,6,10,15]},ai:'liche_int',pmBase:3,wd:6,arme:'Bâton'},
+  liche_sag:{fp:2,fpM:1.4,tune:'pv',caster:1,und:1,lich:'sag',pts:[16,2.5],start:{int:8,sag:6},w:{int:.35,sag:.35,con:.20,dex:.10},sk:['trait_feu','boule_feu','trait_magique'],msk:{endurance_liche:[1,3,6,10,15]},ai:'liche_sag',pmBase:3,wd:6,arme:'Bâton'},
+  // cercueils maudits : ne viennent que des cercueils piégés (30 % de chance chacun) ; morts-vivants ; capacités par rang (niveaux 1/3/6/10/15)
+  cercueil_int:{fp:1,fpM:1.3,tune:'pv',caster:1,und:1,pts:[12,2],start:{int:8,sag:4},w:{int:.45,con:.25,sag:.20,dex:.10},sk:['trait_feu','trait_magique'],msk:{endurance_morbide:[6,10,13,16,19]},ai:'cer_int',pmBase:2,wd:4,arme:'Lanterne funeste'},
+  cercueil_for:{fp:1,fpM:1.2,tune:'mix',autoHit:1,und:1,pts:[12,2],start:{for:8,con:4},w:{for:.45,con:.35,dex:.10,sag:.10},sk:[],msk:{endurance_morbide:[6,10,13,16,19]},ai:'cer_for',pmBase:2,wd:8,wst:'for',arme:'Bras spectraux (touchent toujours)'},
   troll_for:{fp:3,fpM:lv=>1.5+.025*(lv-1),pts:[18,2.5],w:{for:.45,con:.40,dex:.08,sag:.07},sk:[],ai:'troll_for',pmBase:4,noPP:1,wd:6,wst:'for',xpM:3,regen:1,
     pvf:(c,lv)=>Math.round(30+4*c.con+3*(lv-1)+0.75*lv*lv),arme:'Massue (2d6), Balayage, Coup puissant, Charge, Lancer de rocher'},
   troll_con:{fp:3,fpM:lv=>1.05+.01*Math.max(0,lv-8),pts:[18,2.5],w:{con:.50,for:.35,sag:.08,dex:.07},sk:[],ai:'troll_con',pmBase:4,noPP:1,wd:12,wst:'for',defB:2,xpM:3,regen:1,
@@ -274,12 +287,20 @@ function refPJ(lv){if(REFC[lv])return REFC[lv];const o={pv:0,def:0,hit:0,dm:0},R
     k.sk.forEach((id,i)=>{if(SKILLS[id])s.sk[id]=Math.max(1,R-(i>=2?1:0))});const d=derive(s);o.pv+=d.pvMax/4;o.def+=d.def/4;o.hit+=d.hit/4;o.dm+=((d.d+1)/2+d.dmgB)/4}
   return REFC[lv]=o}
 const pHit=(h,d)=>Math.min(.95,Math.max(.05,(21-(d-h))/20));
-const dmAvg=(t,m)=>(t==='troll_for'?7:(m.d+1)/2)+m.db;
+// lanceurs de sorts (caster) : leurs dégâts sont ceux du Trait de feu (touche toujours), pas ceux de leur bâton
+const spellAvg=m=>{const r=(m.sk||{}).trait_feu;if(!r)return Math.max(1,Math.floor((m.I||1)/4));const [k,dd]=skVal('trait_feu','dice',r);return k*(dd+1)/2+Math.floor((m.I||1)/2)};
+const dmAvg=(t,m)=>(SHEETS[t]&&SHEETS[t].caster)?spellAvg(m):(t==='troll_for'?7:(m.d+1)/2)+m.db;
 // FP brut d'une créature face au PJ de référence (Lanchester : √(PV × dégâts/tour) des deux côtés), corrigé des capacités non modélisées
-function fpRaw(t,m,ref){const P=refPJ(ref),F=SHEETS[t]||{};return Math.sqrt(m.pv*pHit(m.hit,P.def)*dmAvg(t,m)/(P.pv*pHit(P.hit,m.def)*P.dm))*(typeof F.fpM==='function'?F.fpM(m.lv):(F.fpM||1))}
+function fpRaw(t,m,ref){const P=refPJ(ref),F=SHEETS[t]||{};return Math.sqrt(m.pv*(F.caster||F.autoHit?0.95:pHit(m.hit,P.def))*dmAvg(t,m)/(P.pv*pHit(P.hit,m.def)*P.dm))*(typeof F.fpM==='function'?F.fpM(m.lv):(F.fpM||1))}
 // FP d'une créature de niveau lv quand l'étage (niveau de référence) vaut ref
-const FPC={};
-function fpVs(t,lv,ref){const k=t+'|'+lv+'|'+ref;if(FPC[k]!=null)return FPC[k];return FPC[k]=Math.round(fpRaw(t,monStats(t,lv),ref)*100)/100}
+// échelle absolue : un PJ de niveau 1 sans objet magique vaut 1 FP. Un PJ équipé des objets enchantés de son étage vaut 1 + 0,2 × (niveau − 1) (0,31 d'après le butin, ramené à 0,2 par simulation de contrôle)
+// (simulation du butin à 2 % par créature + coffres) ; sans objet magique : 1 + 0,125 × (niveau − 1)
+const fpPJ=lv=>1+0.2*(lv-1),fpPJnu=lv=>1+0.125*(lv-1),gearR=lv=>fpPJ(lv)/fpPJnu(lv);
+// FP absolu d'une créature de niveau lv
+const FPA={};
+function fpAbs(t,lv){const k=t+'|'+lv;if(FPA[k]!=null)return FPA[k];return FPA[k]=Math.round(fpRaw(t,monStats(t,lv),lv)*fpPJnu(lv)*100)/100}
+// FP d'une créature de niveau lv face à un PJ équipé de l'étage (niveau de référence ref) : sert au budget des salles
+function fpVs(t,lv,ref){return Math.round(fpAbs(t,lv)/fpPJ(ref)*100)/100}
 const MSC={};
 function monStats(t,lv){const key=t+'|'+lv;if(MSC[key])return MSC[key];return MSC[key]=fpTune(t,monStats0(t,lv))}
 function monStats0(t,lv){if(SHEETS[t]){const F=SHEETS[t],b=MONSTERS[t],N=NATURES[b.nat],c=sheetCars(t,lv),sk={};for(const id of F.sk){const r=sheetRank(id,c,lv);if(r)sk[id]=r}
@@ -287,10 +308,11 @@ function monStats0(t,lv){if(SHEETS[t]){const F=SHEETS[t],b=MONSTERS[t],N=NATURES
     const st=F.wst==='dex'?D:F.wst==='for'?Fo:Math.max(Fo,D),mr=lv>=15?5:lv>=10?4:lv>=6?3:lv>=3?2:1;
     return {nom:b.nom,lv,img:b.img,col:b.col,rg:F.wrg||b.rg||1,d:F.wd||N.d,db:Math.floor((F.wst?st:(N.st2?Math.max(Fo,D):Fo))/4),hit:D,dex:D,
       pv:F.pvf?F.pvf(c,lv):(F.pvb!=null?F.pvb:N.pvb)+2*C+2*(lv-1)+rob,def:8+Math.floor(D/4)+esq+(F.defB||0),
-      pm:F.pm0?0:Math.max(1,(F.pmBase!=null?F.pmBase:2)+Math.floor(D/2)/2),xp:10*lv*(F.xpM||1),po:[1,2+lv],dd:8+Math.floor(lv/2),F:Fo,D,C,W,I:c.int,c,sk,pp:F.noPP?0:W,ai:F.ai,mr,arme:F.arme,rage:!!F.rage,regen:!!F.regen,sz:b.sz||1,complete:1}}
+      pm:F.pm0?0:Math.max(1,(F.pmBase!=null?F.pmBase:2)+Math.floor(D/2)/2),xp:10*lv*(F.xpM||1),po:[1,2+lv],dd:8+Math.floor(lv/2),F:Fo,D,C,W,I:c.int,c,sk,pp:F.noPP?0:W,ai:F.ai,mr,arme:F.arme,rage:!!F.rage,regen:!!F.regen,sz:b.sz||1,und:!!F.und,autoHit:!!F.autoHit,msk:Object.fromEntries(Object.entries(F.msk||{}).map(([k,L])=>[k,L.filter(x=>x<=lv).length]).filter(([,r])=>r)),complete:1}}
   return monStatsOld(t,lv)}
-function fpTune(t,m){const F=SHEETS[t];if(!F||!F.fp)return m;const k=F.fp/fpRaw(t,m,m.lv),dm0=dmAvg(t,m),pv0=m.pv;m.pv0=pv0;m.db0=m.db;
-  m.db=Math.max(0,m.db+Math.round((k-1)*dm0));m.pv=Math.max(1,Math.round(pv0*k*k*dm0/dmAvg(t,m)));m.fp=F.fp;m.xp=Math.round(10*F.fp*m.lv);return m}
+function fpTune(t,m){const F=SHEETS[t];if(!F||!F.fp)return m;const k=F.fp*gearR(m.lv)/fpRaw(t,m,m.lv),dm0=dmAvg(t,m),pv0=m.pv;m.pv0=pv0;m.db0=m.db;
+  // tune:'pv' : tout l'ajustement passe dans les PV (lanceurs de sorts, boss : pas de coups démesurés) ; tune:'mix' : dégâts au plus ×1,5, le reste en PV
+  const kd=F.tune==='pv'?1:F.tune==='mix'?Math.min(k,1.5):k;m.db=Math.max(0,m.db+Math.round((kd-1)*dm0));m.pv=Math.max(1,Math.round(pv0*k*k*dm0/dmAvg(t,m)));m.fp=F.fp;m.xp=Math.round(10*F.fp*m.lv);return m}
 function monStatsOld(t,lv){const b=MONSTERS[t],N=NATURES[b.nat],c=autoCars(natPoints(N,lv),b.sp,lv),F=c.for,D=c.dex,C=c.con;
   const ranged=b.sp==='dex'&&N.rgDex,d=ranged?N.rgDex.d:N.d;
   return {nom:b.nom,lv,img:b.img,col:b.col,rg:b.rg,d,db:Math.floor((ranged?D:N.st2?Math.max(F,D):F)/4),hit:D,dex:D,
@@ -319,7 +341,8 @@ const meets=(s,req)=>!req||Object.keys(req).every(k=>carBase(s,k)>=req[k]);
 const skAll=s=>{const o={...(s.sk||{})},x=s.eq?eqFx(s).skill:{};for(const id in x)o[id]=Math.max(o[id]|0,x[id]);return o};
 function derive(s){
   const F=car(s,'for'),D=car(s,'dex'),I=car(s,'int'),W=car(s,'sag'),C=car(s,'con'),SK=skAll(s),R=id=>SK[id]|0,bf=s.bf||{},X=eqFx(s);
-  const w=ITEMS[s.eq.m1]||null,m2=ITEMS[s.eq.m2]||null,sh=m2&&m2.cat==='bouclier'?m2:null,ar=ITEMS[s.eq.ar]||null;
+  // mercenaire sans arme : il se bat comme à l'épée courte (FOR ≥ DEX) ou comme à l'arc court (DEX > FOR)
+  const w=ITEMS[s.eq.m1]||(s.mcw?(F>=D?{...ITEMS.epee_courte,nom:'Poings (comme une épée courte)'}:{...ITEMS.arc_court,nom:'Pierres lancées (comme un arc court)'}):null),m2=ITEMS[s.eq.m2]||null,sh=m2&&m2.cat==='bouclier'?m2:null,ar=ITEMS[s.eq.ar]||null;
   const pvMax=((RACES[s.r]||{}).pvb||10)+2*C+2*(s.lv-1)+(R('robustesse')?skVal('robustesse','pv',R('robustesse')):0)+X.pv;
   const ppMax=W+X.pp;
   const pm=Math.max(1,2+Math.floor(D/2)/2+(ar&&ar.pm||0)+X.pm); // vitesse au demi-PM près
@@ -337,6 +360,8 @@ const xpNext=lv=>XP_LV*lv,XP_LV=1350; // XP pour passer au niveau suivant (calib
 // ---- dés ----
 const die=(n,rnd)=>1+Math.floor((rnd||Math.random)()*n);
 // ---- groupes d'apparition : chaque zone (groupe de salles) tire un groupe selon son étage ----
+// équipes des liches (squelettes du même niveau)
+const LICH_TEAM={liche_for:['squelette_con','squelette_int','squelette_dex'],liche_int:['squelette_con','squelette_for','squelette_dex'],liche_sag:['squelette_for','squelette_for','squelette_for','squelette_dex','squelette_dex']};
 const SPAWN_GROUPS=[
   {nom:'Rats et gobelins',fam:['rat','gobelin'],coffre:1},
   {nom:'Peaux-vertes',fam:['gobelin','orc','troll'],coffre:1},
@@ -349,5 +374,15 @@ const SPAWN_GROUPS=[
 const SPAWN_TABLE=[[82,6,3,3,2,2,2],[41,27,17,6,3,3,3],[35,29,21,8,3,2,2],[27,31,24,10,4,2,2],[20,31,27,13,5,2,2],[15,28,29,17,6,3,2],[10,27,28,21,9,3,2],
   [7,23,27,25,12,4,2],[5,18,25,28,16,6,2],[4,14,21,28,21,9,3],[3,10,17,29,25,12,4],[2,7,13,26,29,17,6],[2,5,9,22,31,22,9],[2,4,6,18,30,27,13],
   [2,3,5,13,28,31,18],[2,3,4,10,24,33,24],[2,3,3,7,20,34,31],[3,3,3,6,16,33,36],[3,3,3,5,13,31,42],[3,3,3,4,10,28,49]];
-root.GR={refPJ,fpVs,fpRaw,XP_LV,SPAWN_GROUPS,SPAWN_TABLE,SHEETS,sheetCars,sheetRank,BASE_ITEMS,FX,FX_POOL,RARITY,CAT_W,rollLoot,magicItem,rollFx,EQ_SLOTS,eqItems,eqFx,carBase,skAll,raceGain,raceTotal,RANK_LV,RANK_COST,skMax,skVal,skReq,skLv,rankProblem,OLD_ITEMS,NATURES,SPECS,autoCars,natPoints,naturesAt,wanderStock,PORTRAITS,ATTITUDES,carCap,CARS,CAR_NAME,RACES,START_PO,CREATE_MAX,CAR_MAX,ITEMS,SHOP_BASE,BAG,SKILLS,ppCost,MONSTERS,monStats,defaultMonLevel,newSheet,car,meets,derive,xpNext,die};
+// personnages prêts (équipement d'une valeur de 20 po, donc 0 po ; une fiche réinitialisée repart de la création libre avec 20 po), proposés à l'arrivée d'un joueur si le nom n'est pas déjà pris (caractéristiques dans l'ordre FOR, DEX, INT, SAG, CON)
+const PRESETS=[
+  {id:'bretteur',nm:'Bretteur',r:'humain',sx:'h',sp:'for',c:[4,8,1,1,8],sk:{esquive:1},eq:{m1:'epee_courte',m2:'bouclier',ar:'cuir'},po:0},
+  {id:'archer',nm:'Archer',r:'elfe',sx:'h',sp:'dex',c:[1,10,1,3,6],sk:{frappe_precise:1},eq:{m1:'arc_court',ar:'cuir',bo:'bottes_cuir'},po:0},
+  {id:'tank',nm:'Tank',r:'nain',sx:'h',sp:'con',c:[4,7,1,1,10],sk:{maitrise_bouclier:1},eq:{m1:'epee_courte',m2:'bouclier',ar:'cuir'},po:0},
+  {id:'guerisseuse',nm:'Guérisseuse',r:'gnome',sx:'f',sp:'sag',c:[1,2,4,8,5],sk:{trait_magique:1,soin:1},eq:{m1:'baguette',ar:'cuir',ca:'calotte',bo:'bottes_cuir'},po:0},
+  {id:'elfe_mage',nm:'Elfe-mage',r:'elfe',sx:'f',sp:'dex',c:[1,4,6,6,4],sk:{trait_feu:1},eq:{m1:'arc_court',ar:'cuir',bo:'bottes_cuir'},po:0},
+  {id:'gnome_mage',nm:'Gnome-mage',r:'gnome',sx:'h',sp:'int',c:[1,2,8,6,3],sk:{trait_magique:1,trait_feu:1},eq:{m1:'baguette',ar:'cuir',ca:'calotte',bo:'bottes_cuir'},po:0},
+  {id:'lanciere',nm:'Lancière',r:'elfe',sx:'f',sp:'for',c:[6,8,1,2,4],sk:{coup_puissant:1},eq:{m1:'lance',m2:'bouclier'},po:0},
+  {id:'mini_tank',nm:'Mini-tank',r:'gnome',sx:'f',sp:'for',c:[4,6,1,1,8],sk:{esquive:1,maitrise_bouclier:1},eq:{m1:'lance',m2:'bouclier'},po:0}];
+root.GR={LICH_TEAM,fpAbs,fpPJ,fpPJnu,PRESETS,refPJ,fpVs,fpRaw,XP_LV,SPAWN_GROUPS,SPAWN_TABLE,SHEETS,sheetCars,sheetRank,BASE_ITEMS,FX,FX_POOL,RARITY,CAT_W,rollLoot,magicItem,rollFx,EQ_SLOTS,eqItems,eqFx,carBase,skAll,raceGain,raceTotal,RANK_LV,RANK_COST,skMax,skVal,skReq,skLv,rankProblem,OLD_ITEMS,NATURES,SPECS,autoCars,natPoints,naturesAt,wanderStock,PORTRAITS,ATTITUDES,carCap,CARS,CAR_NAME,RACES,START_PO,CREATE_MAX,CAR_MAX,ITEMS,SHOP_BASE,BAG,SKILLS,ppCost,MONSTERS,monStats,defaultMonLevel,newSheet,car,meets,derive,xpNext,die};
 })(typeof window!=='undefined'?window:globalThis);

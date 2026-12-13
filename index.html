@@ -62,6 +62,11 @@ body{min-height:100vh;display:flex;align-items:flex-start;justify-content:center
 
  <p id="msg" role="status"></p>
 
+ <section class="card" aria-labelledby="soloT">
+  <h2 id="soloT">Donjon solo</h2>
+  <p class="small mute" style="margin:0 0 10px">Tu joues seul tous les personnages, sans serveur. Un seul PJ à une sortie suffit pour changer de salle.</p>
+  <div class="row"><label>Personnages<select id="soloN"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label><button class="pri" id="solo">Ouvrir le donjon</button></div>
+ </section>
  <nav class="links" aria-label="Autres pages">
   <a class="btn" id="local" href="jeu.html?a=local">Tester seul<small>MJ hors ligne</small></a>
   <a class="btn" href="tutoriel.html">Tutoriel<small>apprendre à jouer</small></a>
@@ -96,6 +101,7 @@ $('host').onclick=()=>{const seed=cleanSeed($('seed').value);if(!SEED_RE.test(se
   go({a:'host',seed,code:$('code').value.trim()||'mj',auto:$('auto').checked?'1':'0'})};
 $('join').onclick=()=>{const dj=$('dj').value.replace(/\D/g,'');if(dj.length!==6)return msg('Le n° de DJ fait 6 chiffres.');go({dj})};
 $('dj').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
+$('solo').onclick=e=>{e.preventDefault();const seed=cleanSeed($('seed').value);location.href='jeu.html?'+new URLSearchParams({a:'solo',n:$('soloN').value,seed:SEED_RE.test(seed)?seed:''})};
 $('local').onclick=e=>{e.preventDefault();const seed=cleanSeed($('seed').value);location.href='jeu.html?'+new URLSearchParams({a:'local',seed:SEED_RE.test(seed)?seed:'',auto:$('via').value==='srv'||$('auto').checked?'1':'0'})};
 }
 </script>
