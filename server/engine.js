@@ -33,7 +33,7 @@ function makeTestRoom(D){const o=D.floors[1].rooms.find(r=>r.x===D.floors[1].sta
   o.tiles=t;o.ok=true;o.items=[];o.guards=[];o.lever=null}
 function startGame(seed,role,auto){
   S.D=genDungeon(seed);const st=S.D.floors[0].start;
-  S.G={v:5,seed:S.D.seed,dj:S.dj,cof:[],cofR:[],cofid:0,acid:{},pj:SPAWN.map((p,i)=>({n:i+1,on:i===0?1:0,f:0,rx:st.x,ry:st.y,x:p[0],y:p[1],tg:0,ctl:0,peer:null,imm:0})),inv:{k:[],p:[]},op:[],tk:[],dlg:null,log:[],vis:[],res:[],ch:[null,null,null,null,null,null,null,null],mo:[],np:[],ack:{},say:{},sid:0,vote:null,mid:0,cb:null,ask:null,rest:{s:2,l:0,d:0},rev:[],fl:0,gd:[],gid:0,pd:{},ws:{},sr:[],over:null,auto:auto===false?0:1,dif:2,dv:{}};
+  S.G={v:5,seed:S.D.seed,dj:S.dj,cof:[],cofR:[],cofid:0,cer:[],cerR:[],cerid:0,spe:[],acid:{},pj:SPAWN.map((p,i)=>({n:i+1,on:i===0?1:0,f:0,rx:st.x,ry:st.y,x:p[0],y:p[1],tg:0,ctl:0,peer:null,imm:0})),inv:{k:[],p:[]},op:[],tk:[],dlg:null,log:[],vis:[],res:[],ch:[null,null,null,null,null,null,null,null],mo:[],np:[],ack:{},say:{},sid:0,vote:null,mid:0,cb:null,ask:null,rest:{s:2,l:0,d:0},rev:[],fl:0,gd:[],gid:0,pd:{},ws:{},sr:[],over:null,auto:auto===false?0:1,dif:2,dv:{}};
   VIS=S.D.floors.map(()=>new Set());RES=S.D.floors.map(()=>new Set());PATH={};markVis(pjOf(1));
   S.role=role;S.sel=1;S.follow=1;
   addLog('Le groupe descend l’escalier de pierre. Le Gouffre s’ouvre sous vos pieds.');
@@ -43,10 +43,10 @@ const markVis=p=>VIS[p.f].add(p.ry*FW+p.rx);
 // un PJ à terre (ou hors jeu) dont c'est le tour termine automatiquement son tour
 function autoEndKO(){const c=S.G.cb;for(let k=0;c&&S.G.cb===c&&k<10;k++){const e=c.ord[c.i];if(!e||e[0]!=='p')return;const s=sh(e[1]);
   if(!(s.ko||!pjOf(e[1]).on))return;addLog(`${pname(e[1])} est ${s.ko?'à terre':'absent'} : fin de tour automatique.`);advance()}}
-function changed(){if(!S.G)return;if(isMJ()){checkCombat();autoEndKO();checkDif();checkResolved();S.G.vis=VIS.map(enc);S.G.res=RES.map(enc);save();publish()}autoSel();render();if(S.essai)essaiBarUI()}
+function changed(){if(!S.G)return;if(isMJ()){autoPreset();soloShare();checkCombat();autoEndKO();checkDif();checkResolved();S.G.vis=VIS.map(enc);S.G.res=RES.map(enc);save();publish()}autoSel();render();if(S.essai)essaiBarUI()}
 // partie locale ou salle d'essai : le PJ dont c'est le tour est choisi automatiquement (une fois par tour, on peut en changer ensuite)
-function autoSel(){const c=S.G.cb;if(S.role!=='local'||!c)return;const e=c.ord[c.i],k=c.rd+':'+c.i;if(e&&e[0]==='p'&&!pjOf(e[1]).mc&&S.autoKey!==k){S.autoKey=k;S.sel=S.follow=e[1]}}
-const ON=(p,f,rx,ry)=>p.on&&p.f===f&&p.rx===rx&&p.ry===ry;
+function autoSel(){const c=S.G.cb;if(S.role!=='local'||!c)return;const e=c.ord[c.i],k=c.id+':'+c.rd+':'+c.i;if(e&&e[0]==='p'&&!pjOf(e[1]).mc&&S.autoKey!==k){S.autoKey=k;S.sel=S.follow=e[1]}}
+const ON=(p,f,rx,ry)=>p.on&&!p.out&&p.f===f&&p.rx===rx&&p.ry===ry; // PJ présent dans la salle (pas en attente à une sortie)
 const fmt=v=>String(Math.round(v*10)/10).replace('.',',');
 const tilesOf=p=>roomTiles(S.D,p.f,roomOf(p.f,p.rx,p.ry));
 // corps qui occupent une case : PJ présents + gardiens non passés
@@ -54,7 +54,11 @@ function bodies(f,rx,ry,except,exMon,exNpc){const ex=[].concat(except||[]),B=new
   for(const q of S.G.pj)if(!ex.includes(q.n)&&ON(q,f,rx,ry))B.add(q.y*RW+q.x);
   for(const g of room.guards)if(!opened(S.D.links[g.link]))B.add(g.y*RW+g.x);
   for(const k of (S.G.cof||[]))if(k.f===f&&k.rx===rx&&k.ry===ry)B.add(k.y*RW+k.x);
-  roomTiles(S.D,f,room);for(const id of room.items)if(S.D.items[id].type==='stele'){const q=room.itemPos[id];if(q)B.add(q[1]*RW+q[0])}
+  for(const k of (S.G.cer||[]))if(k.f===f&&k.rx===rx&&k.ry===ry)for(const [x,y] of cerCells(k))B.add(y*RW+x);
+  for(const d of DK)if(room.doors[d])for(const [x,y] of DOOR_TILES[d])B.add(y*RW+x); // portes et escaliers : infranchissables (on les touche pour sortir)
+  if(room.stair)for(const [x,y] of STAIR_TILES)B.add(y*RW+x);
+  roomTiles(S.D,f,room);for(const id of room.items)if(S.D.items[id].type==='stele'&&!(S.D.items[id].pwd&&isSpeRoom(f,rx,ry)!=null)){const q=room.itemPos[id];if(q)B.add(q[1]*RW+q[0])}
+  for(const q of (S.G.spe||[]))if(q.f===f&&q.rx===rx&&q.ry===ry)B.add(q.y*RW+q.x);
   for(const m of S.G.mo)if(m.pv>0&&m.id!==exMon&&m.f===f&&m.rx===rx&&m.ry===ry)for(const [x,y] of cellsOf(m))B.add(y*RW+x);
   for(const q of S.G.np)if(q.id!==exNpc&&q.f===f&&q.rx===rx&&q.ry===ry)B.add(q.y*RW+q.x);
   if(isShopRoom(f,rx,ry))B.add(SHOP_POS[1]*RW+SHOP_POS[0]);
@@ -121,16 +125,50 @@ function arrive(n,intent){
   const p=pjOf(n),v=tilesOf(p)[p.y*RW+p.x];
   if(intent&&intent.guard!=null){const L=S.D.links[intent.guard];if(!opened(L))gate(n,L);changed();return}
   if(intent&&intent.act){doAct(n,intent.act,intent.t);return}
+  if(intent&&intent.exit){exitVote(n,intent.exit);return}
   if(v===T.DOOR)tryExit(n,{door:p.y===0?'n':p.y===RH-1?'s':p.x===0?'w':'e'});
   else if(v===T.UP||v===T.DOWN)tryExit(n,{stair:v===T.UP?'up':'down'});
   changed();
 }
 // changement de salle : au moins 50 % des PJ présents dans la salle doivent être dans la porte (ou sur l'escalier)
+// ==== sorties : repère 2×2 derrière chaque porte (et l'escalier), fuite tour par tour, vote en attendant dehors ====
+const INR=(p,f,rx,ry)=>p.on&&p.f===f&&p.rx===rx&&p.ry===ry; // PJ de la salle, y compris ceux qui attendent à une sortie
+const exitCells=d=>d==='stair'?STAIR_TILES:DOOR_TILES[d];
+const exitKey=(room,d)=>d==='stair'?room.stair:d;
+const exitLab=(room,d)=>d==='stair'?(room.stair==='up'?'escalier montant':'escalier descendant'):{n:'porte nord',s:'porte sud',w:'porte ouest',e:'porte est'}[d];
+function exitProblem(p,d){const room=roomOf(p.f,p.rx,p.ry);if(S.essai)return 'Salle d’essai : pas de sortie.';
+  if(d==='stair'?!room.stair:!room.doors[d])return 'Pas de sortie ici.';if(d==='stair'&&room.stair==='up'&&p.f===0)return 'La lumière du jour filtre là-haut… Pas question de remonter maintenant.';
+  if(S.G.test)return 'Salle de test : utilise l’escalier habituel.';return null}
+// toucher un repère : fuir vers cette sortie (désengagement ou +5 PM en combat), puis voter une fois au contact
+function fleeTo(n,d){const p=pjOf(n),s=sh(n);if(!p||!p.on||p.out||!s.ok)return;if(s.ko)return fail(`${pname(n)} est à terre.`);
+  const pb=exitProblem(p,d);if(pb)return fail(pb);const cells=exitCells(d),near=(x,y)=>cells.some(([a,b])=>Math.max(Math.abs(a-x),Math.abs(b-y))===1);
+  if(near(p.x,p.y))return exitVote(n,d);
+  const fight=inCbt(p),c=S.G.cb;if(fight&&!isCur(n))return fail('Ce n’est pas le tour de ce personnage.');
+  const t=tilesOf(p),B=bodies(p.f,p.rx,p.ry,n);let best=null;
+  for(const [a,b] of cells)for(const [dx,dy] of M8){const x=a+dx,y=b+dy;if(x<1||y<1||x>=RW-1||y>=RH-1||t[y*RW+x]!==T.FLOOR||B.has(y*RW+x))continue;const r=pathFor(n,x,y);if(r&&(!best||r.cost<best.c))best={x,y,c:r.cost}}
+  if(!best)return fail('Sortie bloquée.');
+  if(fight&&c.act&&best.c>c.pm){const v=meleeFoes(['p',n]).length?'dis':'dash';doAct(n,v,null)}
+  if(!fight||best.c<=S.G.cb.pm){addLog(`${pname(n)} se dirige vers la ${exitLab(roomOf(p.f,p.rx,p.ry),d)}.`);return orderMove(n,best.x,best.y,{exit:d})}
+  // trop loin pour ce tour : avancer au plus près de la sortie
+  let q=null;for(const r of reachCells(['p',n],S.G.cb.pm)){const h=Math.max(Math.abs(r.x-best.x),Math.abs(r.y-best.y));if(!q||h<q.h||(h===q.h&&r.c<q.c))q={...r,h}}
+  if(!q||(q.x===p.x&&q.y===p.y))return fail('Plus de PM pour fuir ce tour.');addLog(`${pname(n)} fuit vers la ${exitLab(roomOf(p.f,p.rx,p.ry),d)}.`);orderMove(n,q.x,q.y)}
+function exitVote(n,d){const p=pjOf(n),room=roomOf(p.f,p.rx,p.ry),pb=exitProblem(p,d);if(pb)return fail(pb);
+  if(!gate(n,linkAt(p.f,p.rx,p.ry,exitKey(room,d))))return;
+  p.out=d;delete PATH[n];const c=S.G.cb;let wasCur=false;if(c&&c.f===p.f&&c.rx===p.rx&&c.ry===p.ry){const e=c.ord[c.i];wasCur=e&&e[0]==='p'&&e[1]===n;dropFromOrder(['p',n])}
+  addLog(`${pname(n)} sort par la ${exitLab(room,d)} et attend le groupe.`);if(!exitCheck(p.f,p.rx,p.ry)&&wasCur)advance()}
+// 50 % ou plus des PJ non à terre (hors mercenaires) attendent à la même sortie : tout le groupe part ; aussi quand plus personne n'est debout dans la salle
+function exitCheck(f,rx,ry){const all=S.G.pj.filter(q=>INR(q,f,rx,ry)),out=all.filter(q=>q.out);if(!out.length)return false;
+  const vot=all.filter(q=>!q.mc&&!sh(q.n).ko),tally={};for(const q of out)if(!q.mc)tally[q.out]=(tally[q.out]||0)+1;
+  let d=Object.keys(tally).sort((a,b)=>tally[b]-tally[a])[0];const inside=all.some(q=>!q.out&&!sh(q.n).ko);
+  if(!(tally[d]>=(S.G.solo?1:Math.ceil(vot.length/2)))&&inside)return false;const room=roomOf(f,rx,ry),n=out.find(q=>q.out===d).n;
+  tryExit(n,d==='stair'?{stair:room.stair,force:1}:{door:d,force:1});return true}
+function exitBack(n){const p=pjOf(n);if(!p||!p.out)return;const d=p.out;delete p.out;const spot=freeCells(p.f,p.rx,p.ry,exitCells(d).map(([x,y])=>[Math.min(RW-2,Math.max(1,x)),Math.min(RH-2,Math.max(1,y))]),n)[0];
+  if(spot){p.x=spot[0];p.y=spot[1]}const c=S.G.cb;if(c&&c.f===p.f&&c.rx===p.rx&&c.ry===p.ry)c.ord.push(['p',n]);addLog(`${pname(n)} revient dans la salle.`)}
 function tryExit(n,o){if(S.essai)return fail('Salle d’essai : pas de sortie.');
-  const p=pjOf(n),{f,rx,ry}=p,grp=S.G.pj.filter(q=>ON(q,f,rx,ry)&&!sh(q.n).ko);
+  const p=pjOf(n),{f,rx,ry}=p,grp=S.G.pj.filter(q=>o.force?INR(q,f,rx,ry):(ON(q,f,rx,ry)&&!sh(q.n).ko));
   const cells=o.door?DOOR_TILES[o.door]:STAIR_TILES,isOn=q=>cells.some(([x,y])=>x===q.x&&y===q.y);
   const vot=grp.filter(q=>!q.mc),on=vot.filter(isOn).length,need=Math.ceil(vot.length/2);
-  if(on<need){addLog(`PJ ${n} attend ${o.door?'dans la porte':'sur l’escalier'} (${on}/${vot.length} — il en faut ${need}).`);return}
+  if(on<need&&!o.force){addLog(`PJ ${n} attend ${o.door?'dans la porte':'sur l’escalier'} (${on}/${vot.length} — il en faut ${need}).`);return}
   if(S.G.test){if(o.door)return addLog('Salle de test : seul l’escalier relie l’accueil et la salle de test.');
     const a=S.D.floors[0].start,b=S.D.floors[1].start,toT=f===0,nf=toT?1:0,nx=toT?b.x:a.x,ny=toT?b.y:a.y,spots=freeCells(nf,nx,ny,STAIR_TILES);
     for(const q of grp){delete PATH[q.n];const c=spots.shift()||[15,11];Object.assign(q,{f:nf,rx:nx,ry:ny,x:c[0],y:c[1]})}
@@ -143,9 +181,10 @@ function tryExit(n,o){if(S.essai)return fail('Salle d’essai : pas de sortie.')
   const spots=freeCells(nf,nrx,nry,from);
   grp.sort((a,b)=>isOn(b)-isOn(a));
   const first=!VIS[nf].has(nry*FW+nrx);
-  for(const q of grp){delete PATH[q.n];const c=spots.shift()||[15,11];Object.assign(q,{f:nf,rx:nrx,ry:nry,x:c[0],y:c[1]})}
+  for(const q of grp){delete PATH[q.n];delete q.out;const sq=sh(q.n);if(sq&&sq.ko){sq.ko=0;sq.pv=1;addLog(`${pname(q.n)} est relevé avec 1 PV et suit le groupe.`)}const c=spots.shift()||[15,11];Object.assign(q,{f:nf,rx:nrx,ry:nry,x:c[0],y:c[1]})}
   markVis(p);const nr=roomOf(nf,nrx,nry);roomTiles(S.D,nf,nr);
   const who=grp.length>1?`Le groupe (${grp.length} PJ)`:`PJ ${n}`;
+  if(o.stair)S.G.back={f:nf,rx:nrx,ry:nry}; // escalier par lequel le groupe est arrivé en dernier : point de retour après une défaite
   if(o.stair)addLog(`${who} ${o.stair==='up'?'remonte':'descend'} à l’étage ${nf+1}.`+(o.stair==='down'?' L’air est plus froid.':''));
   else if(first)addLog(`${who} découvre : ${LAYOUTS[nr.layout][0]} (groupe ${gname(nr.g)}).`);
   if(o.stair==='down'&&nf>S.G.fl){S.G.fl=nf;const x=10*(nf+1);for(const q of S.G.pj)if(q.on)addXP(q.n,x);addLog(`Nouvel étage atteint : +${x} XP chacun.`)}
@@ -155,7 +194,7 @@ function tryExit(n,o){if(S.essai)return fail('Salle d’essai : pas de sortie.')
       for(const q of grp){const sq=sh(q.n);for(const k of ['par','parV','parR','bou','bouV','ben','benH','benD','aura','auraR'])delete sq.bf[k];delete sq.unl}
       S.G.cb=null;addLog(`${who} fuit le combat.`)}
     else{addLog(`${who} fuit le combat.`);if(cur&&cur[0]==='p'&&grp.some(q=>q.n===cur[1]))advance()}}
-  leaveRoom(f,rx,ry);rollChests(nf,nrx,nry,from);spawnRoom(nf,nrx,nry,from);
+  leaveRoom(f,rx,ry);rollChests(nf,nrx,nry,from);rollCoffins(nf,nrx,nry,from);spawnRoom(nf,nrx,nry,from);if(S.G.solo){S.sel=S.follow=1}
   const c=S.G.cb;if(c&&c.f===nf&&c.rx===nrx&&c.ry===nry)for(const q of grp)if(!c.ord.some(e=>e[0]==='p'&&e[1]===q.n))c.ord.push(['p',q.n]);
   for(const q of grp)stealthCheck(q.n);
   if(isShopRoom(nf,nrx,nry)&&first)addLog(isShopRoom(nf,nrx,nry)==='wander'?'Un marchand ambulant a posé son sac ici.':'Un marchand a installé son étal ici.');
@@ -178,18 +217,20 @@ function targetPos(p,t){const room=roomOf(p.f,p.rx,p.ry);roomTiles(S.D,p.f,room)
     return cellsOf(m).sort((a,b)=>Math.max(Math.abs(a[0]-p.x),Math.abs(a[1]-p.y))-Math.max(Math.abs(b[0]-p.x),Math.abs(b[1]-p.y)))[0]}
   if(t.k==='npc'){const q=npcById(t.id|0);return q&&q.f===p.f&&q.rx===p.rx&&q.ry===p.ry?[q.x,q.y]:null}
   if(t.k==='stele')return room.items.includes(t.id)?room.itemPos[t.id]:null;
+  if(t.k==='spe'){const q=(S.G.spe||[]).find(o=>o.st===t.st);return q&&q.f===p.f&&q.rx===p.rx&&q.ry===p.ry?[q.x,q.y]:null}
   if(t.k==='pillar')return t.x>=0&&t.y>=0&&t.x<RW&&t.y<RH&&tilesOf(p)[t.y*RW+t.x]===T.PILLAR?[t.x,t.y]:null;
   if(t.k==='guard'){const g=room.guards.find(g=>g.link===t.l&&!opened(S.D.links[g.link]));return g?[g.x,g.y]:null}
   if(t.k==='shop')return isShopRoom(p.f,p.rx,p.ry)?SHOP_POS:null;
   if(t.k==='tav')return isTavRoom(p.f,p.rx,p.ry)?TAV_POS:null;
   if(t.k==='cof'){const k=(S.G.cof||[]).find(q=>q.id===t.id);return k&&k.f===p.f&&k.rx===p.rx&&k.ry===p.ry?[k.x,k.y]:null}
+  if(t.k==='cer'){const k=(S.G.cer||[]).find(q=>q.id===t.id);if(!k||k.f!==p.f||k.rx!==p.rx||k.ry!==p.ry)return null;return cerCells(k).sort((a,b)=>Math.max(Math.abs(a[0]-p.x),Math.abs(a[1]-p.y))-Math.max(Math.abs(b[0]-p.x),Math.abs(b[1]-p.y)))[0]}
   if(t.k==='cell'){const v=t.x>=0&&t.y>=0&&t.x<RW&&t.y<RH?tilesOf(p)[t.y*RW+t.x]:-1;return v===T.FLOOR||v===T.RUBBLE||v===T.WATER?[t.x,t.y]:null}
   if(t.k==='gd'){const g=S.G.gd.find(q=>q.id===t.id);return g&&g.f===p.f&&g.rx===p.rx&&g.ry===p.ry?[g.x,g.y]:null}
   return null}
 function canStand(p,x,y,ex){if(x<1||y<1||x>=RW-1||y>=RH-1)return false;return tilesOf(p)[y*RW+x]===T.FLOOR&&!bodies(p.f,p.rx,p.ry,ex).has(y*RW+x)}
 function readStele(who,id){const it=S.D.items[id],L=S.D.links[it.link],w=it.pwd||it.text;if(!S.G.sr.includes(id))S.G.sr.push(id);
   if(!S.G.inv.p.some(o=>o.w===w))S.G.inv.p.push({g:gname(L.to),w,t:it.pwd?'pwd':'hint'});
-  addLog(`${who} déchiffre une stèle : « ${w} »`)}
+  addLog(who==='Le spectre paisible'?`Le spectre paisible murmure : « ${w} » — le mot de passe de ${L.guard}.`:`${who} déchiffre une stèle : « ${w} »`)}
 function teleport(n,f,rx,ry,x,y){
   const p=pjOf(n);if(bodies(f,rx,ry,n).has(y*RW+x))return flash('Case occupée.');
   const o0=[p.f,p.rx,p.ry];delete PATH[n];Object.assign(p,{on:1,f,rx,ry,x,y});markVis(p);addLog(`Le MJ déplace ${pname(n)}.`);leaveRoom(...o0);stealthCheck(n);changed()}
@@ -213,6 +254,7 @@ function handleReq(n,rq){
   else if(rq.a==='act'&&rq.t&&typeof rq.t==='object'){const t={k:String(rq.t.k),n:rq.t.n|0,id:rq.t.id|0,x:rq.t.x|0,y:rq.t.y|0,l:rq.t.l|0};
     if(rq.v==='go'){const pos=targetPos(p,t);if(pos&&!p.ctl)approach(n,pos[0],pos[1],null)}else doAct(n,String(rq.v),t)}
   else if(rq.a==='self')doAct(n,String(rq.v),null);
+  else if(rq.a==='flee')fleeTo(n,String(rq.d));else if(rq.a==='back')exitBack(n);
   else if(rq.a==='sheet'){const w=rq.who|0,T=w&&w!==n&&pjOf(w)&&pjOf(w).mc===n?w:n;sheetDo(T,rq.o||{});changed()}
   else if(rq.a==='buy'){buy(n,String(rq.id));changed()}
   else if(rq.a==='sell'){sell(n,rq.from==='bag'?'bag':'eq',rq.from==='bag'?rq.key|0:String(rq.key));changed()}
@@ -229,7 +271,7 @@ function handleReq(n,rq){
 }
 
 // ================= personnages, PNJ, shop, combat (MJ, autorité) =================
-const {fpVs,refPJ,raceGain,raceTotal,RANK_LV,RANK_COST,skMax,skVal,skReq,skLv,rankProblem,OLD_ITEMS,NATURES,SPECS,autoCars,naturesAt,wanderStock,PORTRAITS,ATTITUDES,carCap,CARS,CAR_NAME,RACES,ITEMS,SHOP_BASE,BAG,SKILLS,ppCost,MONSTERS,monStats,defaultMonLevel,newSheet,car,meets,derive,xpNext,die,BASE_ITEMS,rollLoot,EQ_SLOTS,eqItems,eqFx,carBase,skAll,SPAWN_GROUPS,SPAWN_TABLE}=GR;
+const {LICH_TEAM,fpAbs,fpPJ,PRESETS,fpVs,refPJ,raceGain,raceTotal,RANK_LV,RANK_COST,skMax,skVal,skReq,skLv,rankProblem,OLD_ITEMS,NATURES,SPECS,autoCars,naturesAt,wanderStock,PORTRAITS,ATTITUDES,carCap,CARS,CAR_NAME,RACES,ITEMS,SHOP_BASE,BAG,SKILLS,ppCost,MONSTERS,monStats,defaultMonLevel,newSheet,car,meets,derive,xpNext,die,BASE_ITEMS,rollLoot,EQ_SLOTS,eqItems,eqFx,carBase,skAll,SPAWN_GROUPS,SPAWN_TABLE}=GR;
 const SHOP_POS=[13,6],TAV_POS=[18,8];
 // portraits de PJ pour les PNJ de service (marchands, tavernier), tirés de la graine
 const npcImg=(f,rx,ry,k)=>PORTRAITS[(seedNum(S.D.seed+'/'+k+'/'+f+'/'+rx+'/'+ry))%PORTRAITS.length].id;
@@ -322,6 +364,17 @@ function baseProblems(o){const m=[];if(!o||!RACES[o.r])m.push('choisis une race'
   if(!o||!String(o.nm||'').trim())m.push('donne un nom');if(!o||!PORTRAITS.some(p=>p.id===o.img&&p.r===o.r&&p.sx===o.sx))m.push('choisis un portrait');return m}
 function setBase(s,o){const R=RACES[o.r];Object.assign(s,{nm:String(o.nm).replace(/[<>]/g,'').trim().slice(0,16),r:o.r,sx:o.sx,img:o.img,pc:R.pc,pk:R.pk,ok:1});
   const d=derive(s);s.pv=d.pvMax;s.pp=d.ppMax}
+// personnage prêt : identité, caractéristiques, compétences et équipement d'un coup (le nom ne doit pas être déjà pris)
+const presetFree=P=>!S.G.ch.some(q=>q&&q.ok&&q.nm===P.nm);
+function autoPreset(){if(!S.G||S.essai)return;for(const p of S.G.pj){if(!p.on||p.mc||p.pre)continue;const s=S.G.ch[p.n-1];if(s&&s.ok){p.pre=1;continue}
+  const P=PRESETS.find(presetFree);p.pre=1;if(!P)continue;S.G.ch[p.n-1]=S.G.ch[p.n-1]||newSheet();if(presetSheet(p.n,P.id))addLog(`${pname(p.n)} arrive avec la fiche prête « ${P.nm} » (réinitialisable pour créer son propre personnage).`)}}
+function presetSheet(n,id){const P=PRESETS.find(q=>q.id===id),s=sh(n);if(!P)return fail('Personnage inconnu.');if(s.ok)return fail('Fiche déjà créée.');if(!presetFree(P))return fail('Ce nom est déjà pris.');
+  const img=(PORTRAITS.find(q=>q.r===P.r&&q.sx===P.sx&&q.id.endsWith('_'+P.sp))||PORTRAITS.find(q=>q.r===P.r&&q.sx===P.sx)||{}).id||'';
+  if(!baseSheet(n,{r:P.r,sx:P.sx,nm:P.nm,img}))return;
+  const d=P.c.map((v,i)=>Math.max(0,v-s.c[i]));if(d.some(v=>v>0)&&!allocProblems(s,d))allocCar(s,d,pname(n));
+  const ok=[];for(const [id,r] of Object.entries(P.sk))for(let k=0;k<r;k++){const t=[...ok,id];if(!skillProblems(s,t))ok.push(id);else{addLog(`${P.nm} : ${SKILLS[id]?SKILLS[id].nom:id} impossible (${skillProblems(s,t)}).`);break}}
+  if(ok.length)learnSkills(s,ok,pname(n));
+  s.eq=Object.assign({},P.eq);if(P.po!=null)s.po=P.po;const dv=derive(s);s.pv=dv.pvMax;s.pp=dv.ppMax;return true}
 function baseSheet(n,o){const s=sh(n);if(s.ok)return fail('Race et nom déjà fixés.');const pb=baseProblems(o);if(pb.length)return fail('Fiche incomplète : '+pb.join(', ')+'.');
   setBase(s,o);addLog(`${s.nm}, ${RACES[s.r].nom.toLowerCase()}, rejoint l’aventure.`);return true}
 function allocProblems(s,d){if(!Array.isArray(d)||d.length!==5||d.some(v=>!Number.isInteger(v)||v<0))return 'répartition invalide';
@@ -346,9 +399,9 @@ function equip(n,bi){const s=sh(n),id=s.bag[bi],it=ITEMS[id];if(!it)return;if(in
   s.bag.splice(bi,1);const back=[];if(s.eq[sl])back.push(s.eq[sl]);
   if(it.h2&&s.eq.m2)back.push(s.eq.m2),delete s.eq.m2;
   if(sl==='m2'&&s.eq.m1&&ITEMS[s.eq.m1].h2)back.push(s.eq.m1),delete s.eq.m1;
-  if(s.bag.length+back.length>BAG){s.bag.splice(bi,0,id);return fail('Sac plein.')}
+  if(s.bag.length+back.length>bagCap()){s.bag.splice(bi,0,id);return fail('Sac plein.')}
   s.eq[sl]=id;s.bag.push(...back);clampRes(s);addLog(`${pname(n)} équipe : ${it.nom}.`)}
-function unequip(n,sl){const s=sh(n);if(!s.eq[sl])return;if(inCbt(pjOf(n)))return fail('Pas de changement d’équipement en combat.');if(s.bag.length>=BAG)return fail('Sac plein.');s.bag.push(s.eq[sl]);delete s.eq[sl];clampRes(s)}
+function unequip(n,sl){const s=sh(n);if(!s.eq[sl])return;if(inCbt(pjOf(n)))return fail('Pas de changement d’équipement en combat.');if(s.bag.length>=bagCap())return fail('Sac plein.');s.bag.push(s.eq[sl]);delete s.eq[sl];clampRes(s)}
 function clampRes(s){const d=derive(s);s.pv=Math.min(s.pv,d.pvMax);s.pp=Math.min(s.pp,d.ppMax)}
 function useItem(n,bi){const s=sh(n),id=s.bag[bi],it=ITEMS[id],p=pjOf(n);if(!it||it.slot!=='sac'||s.ko)return;
   if(inCbt(p)){if(!isCur(n))return fail('Ce n’est pas ton tour.');if(!S.G.cb.bon)return fail('Action bonus déjà utilisée.');S.G.cb.bon=0}
@@ -378,7 +431,7 @@ function stockOf(d){if(d.shop!=='wander')return null;const p=pjOf(d.pj);if(!S.G.
 function openShop(n){if(S.G.dlg)return fail('Une interaction est déjà en cours.');const p=pjOf(n),k=isShopRoom(p.f,p.rx,p.ry);S.G.dlg={pj:n,shop:k||'base'};stockOf(S.G.dlg);addLog(`${pname(n)} salue le marchand${k==='wander'?' ambulant':''}.`)}
 function buy(n,id){const d=S.G.dlg,s=sh(n);if(!d||!d.shop||d.pj!==n||!ITEMS[id])return;const st=stockOf(d);
   if(st?!(st[id]>0):!SHOP_BASE.includes(id))return fail('Plus en stock.');const pr=price(n,id);
-  if(s.po<pr)return fail('Pas assez d’or.');if(s.bag.length>=BAG)return fail('Sac plein.');
+  if(s.po<pr)return fail('Pas assez d’or.');if(s.bag.length>=bagCap())return fail('Sac plein.');
   s.po-=pr;s.bag.push(id);if(st){st[id]--;if(!st[id])delete st[id]}addLog(`${pname(n)} achète ${ITEMS[id].nom} (${pr} po).`);
   const sl=slotOf(id,s);if(sl&&!s.eq[sl]&&meets(s,ITEMS[id].req)&&!(sl==='m2'&&s.eq.m1&&ITEMS[s.eq.m1].h2)&&!(ITEMS[id].h2&&s.eq.m2))equip(n,s.bag.length-1)}
 function sell(n,from,key){const d=S.G.dlg,s=sh(n);if(!d||!d.shop||d.pj!==n)return;let id;
@@ -391,7 +444,7 @@ function los(t,x0,y0,x1,y1){let dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?
 const inRange=(p,pos,rg)=>{const q={x:pos[0],y:pos[1]},d=cheb(p,q);return inRg(p,q,rg)&&(d<=1||los(tilesOf(p),p.x,p.y,pos[0],pos[1]))};
 
 // ---- attaque générique ----
-function attack(A,B,o={}){
+function attack(A,B,o={}){if(A[0]==='m'&&eObj(A)&&monStats(eObj(A).t,eObj(A).lv).autoHit)o.auto=1;
   const sA=eSheet(A),sB=eSheet(B),oB=eObj(B),c=S.G.cb;let hit,nd,dB;const hidA=sA&&sA.bf.hid?(sA.bf.hidR||1):0,dA=sA?derive(sA):null;
   if(dA&&dA.reload&&!o.spell&&o.flat==null)sA.unl=1;
   if(sA){const d=derive(sA);hit=d.hit+(o.hit||0)+(o.useInt?d.I-d.D:0);nd=o.dice||d.d;dB=o.useInt?Math.floor(d.I/2)+d.intB:d.dmgB;
@@ -423,7 +476,8 @@ function attack(A,B,o={}){
 }
 function hurt(B,dmg,A){const oB=eObj(B),cb=S.G.cb;
   if(cb&&A&&eSide(A)==='pj'){cb.dt=cb.dt||{};const kb=B.join(''),ka=A.join('');cb.dt[kb]=cb.dt[kb]||{};cb.dt[kb][ka]=(cb.dt[kb][ka]||0)+dmg;cb.dm=cb.dm||{};cb.dm[A.join('')]=(cb.dm[A.join('')]||0)+dmg;if(B[0]==='m'){cb.hb=cb.hb||{};const k=B.join('');cb.hb[k]=cb.hb[k]||[];if(!cb.hb[k].includes(A.join('')))cb.hb[k].push(A.join(''))}}
-  if(B[0]==='m'){oB.pv-=dmg;if(oB.pv<=0){addLog(`${mname(oB)} est vaincu !`);const ms=monStats(oB.t,oB.lv);
+  if(B[0]==='m'){oB.pv-=dmg;if(oB.pv<=0&&monStats(oB.t,oB.lv).und&&cb&&cb.f===oB.f&&cb.rx===oB.rx&&cb.ry===oB.ry){oB.pv=0;oB.ko=1;addLog(`${mname(oB)} s’effondre.`);return}
+    if(oB.pv<=0){addLog(`${mname(oB)} est vaincu !`);const ms=monStats(oB.t,oB.lv);
       shareXP(oB.f,oB.rx,oB.ry,ms.xp,mname(oB));lootOf(oB,oB.lv);if(isMimic(B)){const it=rollLoot(oB.f+1,null,2,1);dropAt(oB.f,oB.rx,oB.ry,oB.x,oB.y,'it',it);addLog(`La mimique recrache ${ITEMS[it].nom} !`)}}return}
   const s=eSheet(B);const red=derive(s).red;if(red&&A){dmg=Math.max(0,dmg-red);if(!dmg){addLog(`${eName(B)} encaisse sans broncher.`);return}}
   s.pv=Math.max(0,s.pv-dmg);if(s.bf.hid)delete s.bf.hid;
@@ -447,24 +501,32 @@ function checkCombat(){if(S.G.cb)return;
   for(const p of S.G.pj){if(!p.on)continue;const e=['p',p.n];if(!eAlive(e)||eHidden(e))continue;
     if(hostileHere(p.f,p.rx,p.ry)){startCombat(p.f,p.rx,p.ry);return}}}
 function initOf(e){const s=eSheet(e);return die(10)+(s?car(s,'dex')+derive(s).ini:monStats(eObj(e).t,eObj(e).lv).dex)}
-function startCombat(f,rx,ry){
-  const ord=entsIn(f,rx,ry).filter(e=>eSide(e)!=='neutre').map(e=>[e[0],e[1],initOf(e)]);
+function startCombat(f,rx,ry){if(S.G.solo)soloRegroup(f,rx,ry);
+  const ord=entsIn(f,rx,ry).filter(e=>eSide(e)!=='neutre').map(e=>[e[0],e[1],initOf(e)+(e[0]==='m'&&(S.G.surp||[]).includes(e[1])?100:0)]);S.G.surp=[];
   for(const p of pjsIn(f,rx,ry)){delete PATH[p.n];if(S.G.dlg&&S.G.dlg.pj===p.n)S.G.dlg=null}
   ord.sort((a,b)=>b[2]-a[2]);
-  S.G.cb={f,rx,ry,ord:ord.map(e=>[e[0],e[1]]),i:-1,rd:1,pm:0,act:0,bon:0,dis:0,chg:0,aoo:[],xp:0};
+  S.G.cbid=(S.G.cbid|0)+1;S.G.cb={id:S.G.cbid,f,rx,ry,ord:ord.map(e=>[e[0],e[1]]),i:-1,rd:1,pm:0,act:0,bon:0,dis:0,chg:0,aoo:[],xp:0};
   addLog('Combat ! Ordre : '+ord.map(e=>eName(e)).join(', ')+'.');advance();
 }
 function endCombat(win){const c=S.G.cb;if(!c)return;if(HOOK)setTimeout(()=>HOOK('end',win),0);const here=pjsIn(c.f,c.rx,c.ry);
-  for(const e of entsIn(c.f,c.rx,c.ry)){const s=eSheet(e),o=eObj(e);if(o){delete o.brn;delete o.prov;delete o.ben;delete o.bou;delete o.par;delete o.bfU}if(s){for(const k of ['par','parV','parR','bou','bouV','ben','benH','benD','pierre','pierreV','aura','auraR','ripRd'])delete s.bf[k];delete s.unl}}
+  for(const e of entsIn(c.f,c.rx,c.ry)){const s=eSheet(e),o=eObj(e);if(o){delete o.brn;delete o.prov;delete o.ben;delete o.bou;delete o.par;delete o.bfU;delete o.rock;delete o.down;delete o.burnt;delete o.endU;delete o.fbU;delete o.fbT}if(s){for(const k of ['par','parV','parR','bou','bouV','ben','benH','benD','pierre','pierreV','aura','auraR','ripRd'])delete s.bf[k];delete s.unl}}
+  for(const m of S.G.mo){if(!m.ko||m.pv>0||m.f!==c.f||m.rx!==c.rx||m.ry!==c.ry)continue;m.ko=0;m.pv=-1;if(win){const ms=monStats(m.t,m.lv);addLog(`${mname(m)} tombe en poussière.`);shareXP(m.f,m.rx,m.ry,ms.xp,mname(m));lootOf(m,m.lv)}}
   if(win){addLog(`Victoire !${objDone(c.f,c.rx,c.ry)?'':' L’XP reste en attente : terminez les objectifs de la salle.'}`);
     // fin du combat : les PJ, mercenaires et PNJ alliés à terre se relèvent avec 1 PV
     const up=[];for(const e of entsIn(c.f,c.rx,c.ry)){if(e[0]==='m'||eSide(e)!=='pj')continue;const q=eSheet(e);if(q&&q.ok!==0&&q.ko){q.ko=0;q.pv=1;up.push(eName(e))}}
     if(up.length)addLog(`${up.join(', ')} se relève${up.length>1?'nt':''} avec 1 PV.`)}
+  else if(!S.essai&&!S.G.test){defeatBack(c);return}
   else{addLog('Tout le groupe est à terre… Fin de partie.');S.G.over={fl:S.G.fl+1,at:Date.now()}}
   S.G.cb=null}
+// défaite dans le donjon : le groupe se réveille à 1 PV dans la salle de l'escalier par lequel il est arrivé en dernier (sans créature) ; la salle perdue reste irrésolue
+function defeatBack(c){const {f,rx,ry}=c;S.G.cb=null;const st=S.D.floors[0].start,B=S.G.back||{f:0,rx:st.x,ry:st.y};
+  const grp=S.G.pj.filter(q=>INR(q,f,rx,ry)),spots=freeCells(B.f,B.rx,B.ry,STAIR_TILES);
+  for(const q of grp){delete PATH[q.n];delete q.out;const s=sh(q.n);s.ko=0;s.pv=Math.max(1,Math.min(s.pv,1));const c2=spots.shift()||[15,11];Object.assign(q,{f:B.f,rx:B.rx,ry:B.ry,x:c2[0],y:c2[1]})}
+  leaveRoom(f,rx,ry);if(grp[0])markVis(grp[0]);
+  addLog(`Tout le groupe est à terre… Il se réveille avec 1 PV à l’escalier d’arrivée de l’étage ${B.f+1}.`)}
 function tickBuffs(s){for(const k of ['par','bou','ben','pierre','hidT'])if(s.bf[k]>0){s.bf[k]--;if(!s.bf[k]){delete s.bf[k];if(k==='hidT')delete s.bf.hid}}}
 // effets au début du tour d'une entité ; renvoie false si elle meurt
-function turnStart(e){if(HOOK)HOOK('turn',e);const o=eObj(e),s=eSheet(e);
+function turnStart(e){if(HOOK)HOOK('turn',e);const o=eObj(e),s=eSheet(e);if(o&&o.fear&&e[0]!=='m'){fearTurn(e);return false}
   if(!s&&o)for(const k of ['ben','bou','par'])if(o[k]){o[k].t--;if(o[k].t<=0)delete o[k]}
   if(acidHit(e,o.x,o.y,'reste dans'),!eAlive(e))return false;
   if(o.brn>0){o.brn--;o.burnt=1;addLog(`${eName(e)} brûle (2 dégâts).`);hurt(e,2,null);if(!eAlive(e))return false}
@@ -478,16 +540,17 @@ function turnStart(e){if(HOOK)HOOK('turn',e);const o=eObj(e),s=eSheet(e);
   return true}
 function advance(){const c=S.G.cb;if(!c)return;
   if(!hostileHere(c.f,c.rx,c.ry))return endCombat(true);
-  if(!pjsIn(c.f,c.rx,c.ry).some(p=>!sh(p.n).ko))return endCombat(false);
+  if(!pjsIn(c.f,c.rx,c.ry).some(p=>!sh(p.n).ko)){if(exitCheck(c.f,c.rx,c.ry))return;return endCombat(false)}
   for(let k=0;k<c.ord.length*2+2;k++){
     c.i++;if(c.i>=c.ord.length){c.i=0;c.rd++;c.aoo=[]}
-    const e=c.ord[c.i];if(!eIn(e,c.f,c.rx,c.ry)||!eAlive(e)||(e[0]==='p'&&!pjOf(e[1]).on))continue;const o=eObj(e),s=eSheet(e);c.mel=meleeFoes(e).length>0;
+    const e=c.ord[c.i];if(e&&e[0]==='m')lichRise(e,c);if(!eIn(e,c.f,c.rx,c.ry)||!eAlive(e)||(e[0]==='p'&&!pjOf(e[1]).on))continue;const o=eObj(e),s=eSheet(e);c.mel=meleeFoes(e).length>0;
     if(o.calm>0){o.calm--;if(!o.calm)addLog(`${eName(e)} sort de sa torpeur.`);continue}
     if(e[0]==='n'&&eSide(e)==='neutre')continue;
     if(e[0]==='p'&&!sh(e[1]).ok)continue;
     if(s)tickBuffs(s);if(!turnStart(e))continue;const down=o.down;delete o.down;
-    if(e[0]==='p'&&isMerc(e[1])){Object.assign(c,{pm:derive(s).pm,act:1,bon:1,dis:0,chg:0,chgD:0,chgSafe:0,fb:0,rel:null});if(down)c.pm=0;const tok=c.rd+':'+c.i;c.tok=tok;setTimeout(()=>{if(S.G.cb===c&&c.tok===tok)aiMerc(e)},550);return}
-    if(e[0]==='p'){Object.assign(c,{pm:derive(s).pm,act:1,bon:1,dis:0,chg:0,chgD:0,chgSafe:0,fb:0,rel:null});if(down){c.pm=0;addLog(`${pname(e[1])} est à terre : pas de déplacement ce tour.`)}addLog(`Tour ${c.rd} : à ${pname(e[1])} de jouer.`);return}
+    if(e[0]==='p'&&isMerc(e[1])){Object.assign(c,{pm:derive(s).pm,act:1,bon:1,dis:0,chg:0,chgD:0,chgSafe:0,fb:0,rel:null});if(down)c.pm=0;if(grabOf(e))c.pm=0;const tok=c.rd+':'+c.i;c.tok=tok;setTimeout(()=>{if(S.G.cb===c&&c.tok===tok)aiMerc(e)},550);return}
+    if(e[0]==='m')for(const x of entsIn(c.f,c.rx,c.ry)){const g=eObj(x).grab;if(g&&g.m===e[1]){g.t--;if(g.t<=0){delete eObj(x).grab;addLog(`${eName(x)} n’est plus agrippé.`)}}}
+    if(e[0]==='p'){Object.assign(c,{pm:derive(s).pm,act:1,bon:1,dis:0,chg:0,chgD:0,chgSafe:0,fb:0,rel:null});if(down){c.pm=0;addLog(`${pname(e[1])} est à terre : pas de déplacement ce tour.`)}if(grabOf(e)){c.pm=0;addLog(`${pname(e[1])} est agrippé : il doit se dégager pour bouger.`)}addLog(`Tour ${c.rd} : à ${pname(e[1])} de jouer.`);return}
     Object.assign(c,{pm:s?derive(s).pm:monStats(o.t,o.lv).pm,act:1,bon:0,dis:0,chgD:0,chgSafe:0,fb:0,rel:null});if(down)c.pm=0;const tok=c.rd+':'+c.i;c.tok=tok;
     setTimeout(()=>{if(S.G.cb===c&&c.tok===tok)aiTurn(e)},550);return}
   endCombat(true);
@@ -571,6 +634,68 @@ function rollChests(f,rx,ry,from){if(!isAuto()||!S.G.cofR)return;const key=`${f}
   if(!cells.length)return;const wl=cells.filter(c=>c[2]>0),pk=pickR(wl.length?wl:cells);
   S.G.cof.push({id:++S.G.cofid,f,rx,ry,x:pk[0],y:pk[1],mim:Math.random()<0.3?1:0,lv:Math.max(1,f+1+difOf().lv),open:0,det:[]})}
 function placeChest(f,rx,ry,x,y,mim){S.G.cof.push({id:++S.G.cofid,f,rx,ry,x,y,mim:mim?1:0,lv:Math.max(1,f+1),open:0,det:[]});addLog(`Le MJ pose un coffre${mim?' (mimique)':''}.`);changed()}
+// ==== spectre paisible : dans la salle d'une stèle à mot de passe (en jeu automatique), 10 cercueils ; il sort du premier cercueil ouvert et donne le mot de passe ====
+const isSpeRoom=(f,rx,ry)=>{if(!isAuto()||safeRoom(f,rx,ry))return null;const room=roomOf(f,rx,ry);const id=room.items.find(i=>S.D.items[i].type==='stele'&&S.D.items[i].pwd);return id!=null?id:null};
+const speOf=(f,rx,ry)=>(S.G.spe||[]).find(q=>q.f===f&&q.rx===rx&&q.ry===ry);
+function spectreRise(n,k){const {f,rx,ry}=k,st=isSpeRoom(f,rx,ry);if(st==null||speOf(f,rx,ry))return false;const kk=f+1,p=pjOf(n);
+  // cercueil piégé : un Nuage de mort du niveau de l'étage, centré sur le cercueil (pas avant l'étage 7, où le sort n'existe pas encore)
+  const r=kk>=15?5:kk>=10?4:kk>=7?3:0;
+  if(k.trap&&!k.seal&&r){const [dn,dd]=skVal('boule_feu','dice',r),h=(skVal('boule_feu','zone',r)-1)/2,cs=cerCells(k);addLog('Le cercueil exhale un nuage de mort !');
+    for(const x of entsIn(f,rx,ry).filter(q=>eAlive(q)&&!(q[0]==='m'&&isUnd(eObj(q)))&&cs.some(([a,b])=>Math.max(Math.abs(eObj(q).x-a),Math.abs(eObj(q).y-b))<=h))){let dm=Math.floor(kk/2);for(let i=0;i<dn;i++)dm+=die(dd);addLog(`${eName(x)} suffoque : ${dm} dégâts.`);hurt(x,dm,null)}}
+  k.trap=0;k.open=1;const tl=roomTiles(S.D,f,roomOf(f,rx,ry)),B=bodies(f,rx,ry,[]),spot=[];for(const [a,b] of cerCells(k))for(const [dx,dy] of M8){const x=a+dx,y=b+dy;if(x>0&&y>0&&x<RW-1&&y<RH-1&&tl[y*RW+x]===T.FLOOR&&!B.has(y*RW+x))spot.push([x,y])}
+  const [x,y]=spot.length?pickR(spot):[k.x,k.y];S.G.spe.push({f,rx,ry,x,y,st});
+  addLog('Une silhouette pâle s’élève du cercueil : un spectre paisible. « Écoute, vivant… »');readStele('Le spectre paisible',st);
+  if(Math.random()<0.3&&p){const it=rollLoot(kk);dropAt(f,rx,ry,p.x,p.y,'it',it);pendOf(f,rx,ry).c=1;addLog(`Le cercueil contenait aussi ${ITEMS[it].nom}.`)}return true}
+// ==== cercueils (groupes 3 à 7) : 40 % des salles, 1 × 2 cases, vides / butin / pièces, ou piégés (morts-vivants) ====
+const cerCells=k=>k.o==='h'?[[k.x,k.y],[k.x+1,k.y]]:[[k.x,k.y],[k.x,k.y+1]];
+const cerIn=(f,rx,ry)=>(S.G.cer||[]).filter(k=>k.f===f&&k.rx===rx&&k.ry===ry);
+function rollCoffins(f,rx,ry,from){if(!isAuto()||!S.G.cerR)return;const key=`${f},${rx},${ry}`;if(S.G.cerR.includes(key))return;S.G.cerR.push(key);
+  const spe=isSpeRoom(f,rx,ry)!=null&&!speOf(f,rx,ry);if(!spe&&(safeRoom(f,rx,ry)||!SPAWN_GROUPS[spawnGroupOf(f,rx,ry)].cercueil||Math.random()>=0.4))return;
+  let r=Math.random()*100,n=1;for(const w of [10,25,25,20,8,5,3,2,1,1]){if((r-=w)<0)break;n++}n=spe?10:Math.min(10,n);
+  const trap=Math.floor(Math.random()*(Math.min(5,Math.floor(n/2))+1));
+  const t=roomTiles(S.D,f,roomOf(f,rx,ry)),seen=reach8(t,from,new Set()),cand=[];
+  for(let y=2;y<RH-2;y++)for(let x=2;x<RW-2;x++)for(const o of ['h','v']){const cs=o==='h'?[[x,y],[x+1,y]]:[[x,y],[x,y+1]];
+    if(cs.some(([a,b])=>a>RW-3||b>RH-3||t[b*RW+a]!==T.FLOOR||!seen[b*RW+a]||Math.min(...from.map(([u,v])=>Math.max(Math.abs(u-a),Math.abs(v-b))))<4))continue;
+    let wall=0;for(const [a,b] of cs)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])if(t[(b+dy)*RW+a+dx]===T.WALL)wall++;cand.push({x,y,o,wall})}
+  const placed=[];for(let i=0;i<n&&cand.length;i++){const B=bodies(f,rx,ry,[]),free=cand.filter(c=>{const cs=c.o==='h'?[[c.x,c.y],[c.x+1,c.y]]:[[c.x,c.y],[c.x,c.y+1]];
+      return cs.every(([a,b])=>!B.has(b*RW+a)&&!placed.some(k=>cerCells(k).some(([u,v])=>Math.max(Math.abs(u-a),Math.abs(v-b))<=1)))});if(!free.length)break;
+    const wl=free.filter(c=>c.wall>0),c=pickR(wl.length&&Math.random()<0.8?wl:free),q=Math.random()*100;
+    const k={id:++S.G.cerid,f,rx,ry,x:c.x,y:c.y,o:c.o,trap:i<trap?1:0,seal:0,open:0,c:q<60?'vide':q<90?'butin':'po',det:[]};S.G.cer.push(k);placed.push(k)}}
+function placeCoffin(f,rx,ry,x,y,trap){S.G.cer.push({id:++S.G.cerid,f,rx,ry,x,y,o:'h',trap:trap?1:0,seal:0,open:0,c:'vide',det:[]});addLog(`Le MJ pose un cercueil${trap?' piégé':''}.`);changed()}
+const cerDD=k=>10+Math.floor((k.f+1)/2);
+function openCoffin(n,k){if(S.G.cb||k.open)return;const p=pjOf(n);
+  if(spectreRise(n,k)){changed();return}
+  if(k.trap&&!k.seal)return coffinTrap(n,k);
+  if(k.c!=='vide')pendOf(k.f,k.rx,k.ry).c=1;
+  k.open=1;if(k.c==='butin'){const it=rollLoot(k.f+1);dropAt(p.f,p.rx,p.ry,p.x,p.y,'it',it);addLog(`${pname(n)} ouvre le cercueil : ${ITEMS[it].nom} repose parmi les ossements.`)}
+  else if(k.c==='po'){const po=die(6)*(k.f+1)+die(6);dropAt(p.f,p.rx,p.ry,p.x,p.y,'po',po);addLog(`${pname(n)} ouvre le cercueil : ${po} po.`)}
+  else addLog(`${pname(n)} ouvre le cercueil : des ossements, rien d’autre.`)}
+function identCoffin(n,k){const s=sh(n),r=skR(s,'ident_pieges'),c=ppCost('ident_pieges',r);if(s.pp<c)return fail('Pas assez de PP.');s.pp-=c;const d=die(10),v=d+Math.floor(car(s,'sag')/2),dd=cerDD(k);
+  if(v>=dd){k.det=k.det||[];if(!k.det.includes(n))k.det.push(n);addLog(`${pname(n)} examine le cercueil (${d}+${v-d} contre ${dd}) : ${k.trap&&!k.seal?'il est piégé !':'aucun piège.'}`)}
+  else addLog(`${pname(n)} examine le cercueil (${d}+${v-d} contre ${dd}) : impossible de savoir.`)}
+function disarmCoffin(n,k){const s=sh(n),r=skR(s,'desarmer_pieges'),c=ppCost('desarmer_pieges',r);if(s.pp<c)return fail('Pas assez de PP.');s.pp-=c;const d=die(10),v=d+Math.floor(car(s,'dex')/2),dd=cerDD(k);
+  if(!k.trap||k.seal){addLog(`${pname(n)} inspecte le cercueil : aucun piège à désarmer.`);return}
+  if(v>=dd){k.seal=1;addLog(`${pname(n)} scelle le cercueil (${d}+${v-d} contre ${dd}) : ce qui dort dedans n’en sortira pas.`)}
+  else if(dd-v>=5){addLog(`${pname(n)} rate le désarmement (${d}+${v-d} contre ${dd}) : le cercueil s’ouvre !`);coffinTrap(n,k)}
+  else addLog(`${pname(n)} n’arrive pas à désarmer le cercueil (${d}+${v-d} contre ${dd}), sans le déclencher.`)}
+// cercueil piégé : tous les cercueils piégés non scellés de la salle s'ouvrent ; 20 % du budget d'une salle par cercueil ; morts-vivants du groupe (pas de liche) ; ils jouent en premier
+function coffinTrap(n,k0){const {f,rx,ry}=k0,ks=cerIn(f,rx,ry).filter(k=>k.trap&&!k.seal&&!k.open);for(const k of ks)k.open=1;
+  const D=difOf(),kk=f+1,nP=Math.max(1,pjsIn(f,rx,ry).filter(p=>sh(p.n).ok).length);let left=0.7*nP*D.k*0.2*ks.length;
+  const und=g=>Object.keys(MONSTERS).filter(t=>MONSTERS[t].complete&&SPAWN_GROUPS[g].fam.includes(MONSTERS[t].nat)&&monStats(t,1).und&&!LICH_TEAM[t]&&MONSTERS[t].nat!=='cercueil');
+  let gi=spawnGroupOf(f,rx,ry),types=und(gi);if(!types.length)types=Object.keys(MONSTERS).filter(t=>MONSTERS[t].complete&&monStats(t,1).und&&!LICH_TEAM[t]&&MONSTERS[t].nat!=='cercueil');
+  const lvOf=()=>{let r=Math.random()*100,o=-3;for(const w of [5,10,20,30,20,10,5]){if((r-=w)<0)break;o++}return Math.max(1,Math.min(20,kk+D.lv+Math.min(3,o)))};
+  const CUR=[];
+  // cercueils maudits : le cercueil prend vie (il compte dans le budget)
+  let cursed=0;for(const k of ks.slice()){if(Math.random()>=CER_CURSE)continue;const t=Math.random()<0.5?'cercueil_int':'cercueil_for';let lv=lvOf();while(lv>1&&fpVs(t,lv,kk)>left+0.02)lv--;const fp=fpVs(t,lv,kk);if(fp>left+0.02)continue;
+    left-=fp;const ms=monStats(t,lv);S.G.cer=S.G.cer.filter(q=>q!==k);ks.splice(ks.indexOf(k),1);CUR.push({t,lv,x:k.x,y:k.y});cursed++;addLog(`Un cercueil prend vie : ${MONSTERS[t].nom} !`)}
+  const picks=[];if(ks.length)for(let i=0;i<40&&picks.length<12;i++){const t=pickR(types),lv=lvOf(),fp=fpVs(t,lv,kk);if(fp<=left+0.02){picks.push({t,lv});left-=fp}else if(left<0.2)break}
+  if(!picks.length&&!cursed&&ks.length)picks.push({t:pickR(types),lv:Math.max(1,kk-3)});
+  setRes(f,rx,ry,false);pendOf(f,rx,ry).c=1;S.G.surp=[];
+  for(const q of CUR){const ms=monStats(q.t,q.lv);S.G.mo.push({id:++S.G.mid,t:q.t,lv:q.lv,f,rx,ry,x:q.x,y:q.y,pv:ms.pv,mx:ms.pv,pp:ms.pp||0,calm:0,ks:[]});S.G.surp.push(S.G.mid)}
+  const tl=roomTiles(S.D,f,roomOf(f,rx,ry));let j=0;
+  for(const q of picks){const k=ks[j++%ks.length],B=bodies(f,rx,ry,[]),spot=[];for(const [a,b] of cerCells(k))for(const [dx,dy] of M8){const x=a+dx,y=b+dy;if(x>0&&y>0&&x<RW-1&&y<RH-1&&tl[y*RW+x]===T.FLOOR&&!B.has(y*RW+x))spot.push([x,y])}
+    if(!spot.length)continue;const [x,y]=pickR(spot),ms=monStats(q.t,q.lv);S.G.mo.push({id:++S.G.mid,t:q.t,lv:q.lv,f,rx,ry,x,y,pv:ms.pv,mx:ms.pv,pp:ms.pp||0,calm:0,ks:[]});S.G.surp.push(S.G.mid)}
+  if(ks.length)addLog(`${ks.length>1?ks.length+' cercueils s’ouvrent':'Le cercueil s’ouvre'} : ${S.G.surp.length-cursed} mort${S.G.surp.length-cursed>1?'s-vivants surgissent':'-vivant surgit'} !`);checkCombat();changed()}
 // ouvrir (ou frapper) un coffre, hors combat seulement
 function openChest(n,k,open){if(S.G.cb)return;const p=pjOf(n);
   if(k.mim)return revealMimic(k,open?n:0);
@@ -584,7 +709,7 @@ function revealMimic(k,n){S.G.cof=S.G.cof.filter(q=>q!==k);const t='mimique_con'
   checkCombat();changed()}
 const healAny=(x,h,by)=>{if(eSheet(x))return healEnt(x,h,by);const q=eObj(x);const g=Math.min(q.mx,q.pv+h)-q.pv;q.pv+=g;addLog(`${by} soigne ${eName(x)} (+${g} PV).`)};
 const isShooter=x=>{const s=eSheet(x);if(!s)return eRg(x)>1;const d=derive(s);return (d.rg>1&&!d.reach)||Object.keys(skAll(s)).some(id=>SKILLS[id]&&SKILLS[id].spell)};
-async function aiEnd(e,c){if(S.G.cb!==c)return;changed();await sleep(350);const ce=curEnt();if(S.G.cb===c&&ce&&same(ce,e)){advance();changed()}}
+async function aiEnd(e,c){if(S.G.cb!==c)return;try{morbidStrike(e,c)}catch(err){oops(err)}changed();await sleep(350);const ce=curEnt();if(S.G.cb===c&&ce&&same(ce,e)){advance();changed()}}
 // score de cible commun : 20 − Défense, +4 sous la moitié de ses PV, +2 le plus proche, −3 s'il faut subir une attaque d'opportunité, bonus, + 1d6
 function aiScore(e,o,list,bonus){const P=x=>eObj(x),all=opponents(e,entsIn(o.f,o.rx,o.ry)),dmin=Math.min(...list.map(x=>cheb(P(x),o))),contact=all.filter(x=>cheb(P(x),o)===1);
   return list.map(x=>{let v=20-eDef(x);if(eHalf(x))v+=4;if(cheb(P(x),o)===dmin)v+=2;if(contact.length&&!contact.some(y=>same(x,y)))v-=3;v+=bonus?bonus(x):0;const r=die(6);return {x,b:v,r,v:v+r}}).sort((a,b)=>b.v-a.v)}
@@ -611,6 +736,8 @@ async function gobArcher(e,c,o,tg){const ms=monStats(o.t,o.lv),sk=ms.sk||{},me=e
   const adj=tg.filter(x=>eAlive(x)&&cheb(P(x),o)===1);if(adj.length&&!adj.some(x=>same(x,target)))target=adj[0];
   if(!inRange(o,[P(target).x,P(target).y],rg))return end();
   c.act=0;
+  if(sk.attaque_sournoise&&o.pp>=ppCost('attaque_sournoise',sk.attaque_sournoise)&&entsIn(c.f,c.rx,c.ry).some(x=>!same(x,e)&&eAlive(x)&&eSide(x)===eSide(e)&&cheb(P(x),P(target))===1)){const r=sk.attaque_sournoise,cost=ppCost('attaque_sournoise',r);
+    if(aiRoll(me,'Attaque sournoise',(ePv(target)<=12?3:0)-(o.pp<=cost?3:0),8)){o.pp-=cost;attack(e,target,{extra:sumD([2,2,3,3,4][r-1],6)+[0,2,0,2,0][r-1],verb:'tire en traître sur'});return end()}}
   if(sk.frappe_precise&&o.pp>=ppCost('frappe_precise',sk.frappe_precise)){const r=sk.frappe_precise,cost=ppCost('frappe_precise',r),avg=(ms.d+1)/2+ms.db+skVal('frappe_precise','dmg',r);
     if(aiRoll(me,'Frappe précise',(eDef(target)>=14?4:0)+(avg>=ePv(target)?5:0)-(o.pp<=cost?4:0),12)){o.pp-=cost;attack(e,target,{hit:skVal('frappe_precise','hit',r),extra:skVal('frappe_precise','dmg',r),crit19:r>=5,verb:'décoche une flèche précise sur'});return end()}}
   attack(e,target,{verb:'tire sur'});return end()}
@@ -754,9 +881,109 @@ function freeNear(e,cx,cy,dist,ref){const o=eObj(e),t=tilesOf(o),B=bodiesFor(e);
   for(let y=1;y<RH-1;y++)for(let x=1;x<RW-1;x++){if(Math.max(Math.abs(x-cx),Math.abs(y-cy))!==dist)continue;const i=y*RW+x;if(t[i]!==T.FLOOR||B.has(i))continue;
     const r=x===o.x&&y===o.y?{cost:0,path:[]}:findPath(t,o.x,o.y,x,y,B);if(!r)continue;const sc=r.cost+(ref?ref(x,y):0);if(!best||sc<best.sc)best={x,y,sc,path:r.path}}
   return best}
+// ==== cercueils maudits ====
+let CER_CURSE=0.3; // chance qu’un cercueil piégé soit maudit
+// V1 (lueur) : Lueur funeste (terreur, rayon 2/2/2,5/2,5/3, recharge 3 tours), Trait morbide, Trait magique ; reste à 3-5 cases
+// V2 (étreinte) : bras spectraux qui touchent toujours ; Étreinte (1d20 ≥ 12 sur un coup : la cible ne bouge plus sans se dégager, 1/1/2/2/3 tours) ; deux coups à partir du rang 3
+async function cerTurn(e,c,o,tg){const ms=monStats(o.t,o.lv),sk=ms.sk||{},me=eName(e),P=x=>eObj(x),t=tilesOf(o),end=()=>aiEnd(e,c),I=ms.I,r=lichR(o.lv);
+  tg=tg.filter(x=>eAlive(x));if(!tg.length)return end();if(ms.und)morbidHeal(e,c,o,ms);
+  const contact=()=>tg.filter(x=>eAlive(x)&&cheb(P(x),o)===1);
+  if(ms.ai==='cer_int'){if(lichTerror(e,c,o,ms,tg,[2,2,2.5,2.5,3][r-1],'Lueur funeste'))return end();
+    let target=pickScore(e,o,tg);const rgTF=sk.trait_feu?skVal('trait_feu','rg',sk.trait_feu):5,rgTM=sk.trait_magique?skVal('trait_magique','rg',sk.trait_magique):5,sight=(q,tp,rg)=>inRg(q,tp,rg)&&los(t,q.x,q.y,tp.x,tp.y);
+    if(!contact().length){const tp=P(target);let best=null;for(const q of reachCells(e,c.pm)){const dmin=Math.min(...tg.map(x=>cheb(P(x),q)));const sc=(sight(q,tp,rgTF)?20:0)+Math.min(dmin,3)*10-Math.max(0,dmin-5)*5-q.c*0.5;if(!best||sc>best.sc)best={...q,sc}}
+      if(best&&(best.x!==o.x||best.y!==o.y)){if(!await entMove(e,pathTo(e,best.x,best.y),true))return end()}}
+    if(S.G.cb!==c||!eAlive(e)||!c.act)return end();const tp=P(target);
+    if(sk.trait_feu&&o.pp>=ppCost('trait_feu',sk.trait_feu)&&sight(o,tp,rgTF)&&aiRoll(me,'Trait morbide',0,8)){const rr=sk.trait_feu,[k,dd]=skVal('trait_feu','dice',rr);o.pp-=ppCost('trait_feu',rr);c.act=0;let dm=Math.floor(I/2);for(let i=0;i<k;i++)dm+=die(dd);attack(e,target,{spell:1,flat:dm,verb:'flétrit d’un trait morbide'});return end()}
+    if(sk.trait_magique&&sight(o,tp,rgTM)){const rr=sk.trait_magique,dm=Math.max(1,[Math.floor(I/4),Math.floor(I/4)+1,Math.floor(I/3),Math.floor(I/3)+2,Math.floor(I/3)+2][rr-1]);c.act=0;attack(e,target,{spell:1,flat:dm,verb:'lance un trait magique sur'})}
+    return end()}
+  // V2 : ne lâche jamais une cible agrippée
+  const held=tg.find(x=>(P(x).grab||{}).m===o.id&&cheb(P(x),o)===1);let target=held||pickScore(e,o,tg,x=>-cheb(P(x),o));
+  const ct=contact();if(!held&&ct.length&&!ct.some(y=>same(y,target))){const d=die(6);if(d<=3){target=ct[0];aiLog(`${me} — 1d6 = ${d} : reste au contact`)}else aiLog(`${me} — 1d6 = ${d} : change de cible`)}
+  if(cheb(P(target),o)>1){const pl=planTo(e,P(target),c.pm,1);if(!await entMove(e,pl.steps,true))return end()}
+  if(S.G.cb!==c||!eAlive(e)||!c.act)return end();const adj=contact();if(!adj.length)return end();if(!adj.some(x=>same(x,target)))target=adj[0];c.act=0;
+  const hit=x=>{attack(e,x,{auto:1,verb:'saisit de ses bras spectraux'});if(eAlive(x)&&!(P(x).grab)&&die(20)>=12){P(x).grab={m:o.id,t:[1,1,2,2,3][r-1]};addLog(`${eName(x)} est agrippé par ${me} !`)}};
+  hit(target);if(r>=3){const other=adj.filter(x=>eAlive(x)&&!same(x,target));const t2=other[0]||(eAlive(target)?target:null);if(t2)hit(t2)}
+  return end()}
+// agrippé : 0 PM tant que l'étreinte dure (le cercueil doit être au contact) ; « Se dégager » (action) : 1d20 + max(FOR, DEX) ≥ 10 + FOR/2 du cercueil
+function grabOf(e){const o=eObj(e);if(!o||!o.grab)return null;const m=S.G.mo.find(q=>q.id===o.grab.m);if(!m||m.pv<=0||cheb(m,o)!==1){delete o.grab;return null}return m}
+// ==== liches ====
+const sumD=(n,d)=>{let t=0;for(let i=0;i<n;i++)t+=die(d);return t};
+let LICH_P=0.15; // part des salles de liche dans les groupes qui en contiennent
+const lichR=lv=>lv>=15?5:lv>=10?4:lv>=6?3:lv>=3?2:1;
+// Endurance des liches (action bonus sous la moitié des PV) : 2d12+niv / +3 / 3d12+niv / +3 / idem deux fois
+function lichEndurance(e,c,o){const r=lichR(o.lv);if(!c.bon||o.pv>=o.mx/2||(o.endU|0)>=(r>=5?2:1))return false;const h=Math.min(o.mx-o.pv,sumD(r>=3?3:2,12)+o.lv+(r===2||r>=4?3:0));
+  o.endU=(o.endU|0)+1;c.bon=0;o.pv+=h;addLog(`${eName(e)} puise dans la non-vie (Endurance des liches) : +${h} PV.`);return true}
+const isUnd=m=>m&&monStats(m.t,m.lv).und;
+// début du tour : régénération (guerrière), aura morbide (mage), aura de non-vie (nécromancienne)
+function lichAura(e,c,o,ms){const r=lichR(o.lv),me=eName(e),here=entsIn(c.f,c.rx,c.ry);
+  if(ms.ai==='liche_for'&&o.pv<o.mx){const h=Math.max(1,Math.round(o.mx*[3,4,5,6,8][r-1]/100));o.pv=Math.min(o.mx,o.pv+h);addLog(`${me} se régénère (+${h} PV).`)}
+  if(ms.ai==='liche_int'){const rad=[1.5,2,2.5,3,3][r-1],[k,dd,b]=[[1,4,0],[1,6,0],[1,6,2],[2,6,0],[2,6,3]][r-1];
+    for(const x of opponents(e,here).filter(x=>eAlive(x)&&rdist(eObj(x),o)<=rad)){attack(e,x,{spell:1,flat:sumD(k,dd)+b,verb:'ronge de son aura morbide'})}}
+  if(ms.ai==='liche_sag'){const rad=[2.5,3,3.5,4,4.5][r-1],h=[2,3,4,5,6][r-1];
+    for(const m of S.G.mo){if(m.id===o.id||m.f!==c.f||m.rx!==c.rx||m.ry!==c.ry||!isUnd(m)||rdist(m,o)>rad)continue;if(m.pv<=0&&!m.ko)continue;
+      if(m.pv<=0){m.pv=Math.min(m.mx,h);m.ko=0;addLog(`${mname(m)} se relève, ranimé par l’aura de non-vie (${m.pv} PV).`)}else if(m.pv<m.mx)m.pv=Math.min(m.mx,m.pv+h)}}}
+// la guerrière se relève tant qu'un autre ennemi est debout
+function lichRise(e,c){const o=eObj(e);if(!o||o.pv>0||!o.ko)return false;const ms=monStats(o.t,o.lv);if(ms.ai!=='liche_for')return false;
+  if(!entsIn(c.f,c.rx,c.ry).some(x=>x[0]==='m'?x[1]!==o.id:false)&&!S.G.np.some(q=>q.att==='ennemi'&&!q.s.ko&&q.f===c.f&&q.rx===c.rx&&q.ry===c.ry))return false;
+  o.pv=Math.ceil(o.mx/2);o.ko=0;addLog(`${eName(e)} se relève ! (${o.pv} PV) Abattez d’abord ses alliés.`);return true}
+// Terreur : onde à 2,5 cases (PJ, mercenaires, PNJ alliés) ; 1d20 + CON ≥ 10 + INT/2 pour résister ; sinon fuite au prochain tour, sans action ni action bonus
+function lichTerror(e,c,o,ms,tg,rad=2.5,nom='Terreur'){const me=eName(e),inR=tg.filter(x=>eAlive(x)&&rdist(eObj(x),o)<=rad);
+  if((o.terT|0)>c.rd||!(inR.length>=2||inR.some(x=>cheb(eObj(x),o)===1)))return false;
+  if(!aiRoll(me,nom,4*inR.length,12))return false;o.terT=c.rd+3;c.act=0;addLog(`${me} émet une onde de terreur (${nom}) !`);
+  for(const x of inR){const s=eSheet(x),con=s?car(s,'con'):5,r=die(20),dd=10+Math.floor(ms.I/2);if(r+con>=dd)addLog(`${eName(x)} résiste à la terreur (${r}+${con} contre ${dd}).`);else{eObj(x).fear=o.id;addLog(`${eName(x)} est terrifié (${r}+${con} contre ${dd}) : il fuira à son prochain tour.`)}}return true}
+// fuite d'un terrifié : s'éloigne au maximum de la liche avec tous ses PM, sans action ni action bonus
+function fearTurn(e){const o=eObj(e),c=S.G.cb;if(!o||!o.fear||!c)return false;const L=S.G.mo.find(m=>m.id===o.fear);delete o.fear;const s=eSheet(e),pm=s?derive(s).pm:3;
+  if(L&&L.pv>0){let best=null;for(const q of reachCells(e,pm)){const d=rdist(q,L);if(!best||d>best.d||(d===best.d&&q.c<best.c))best={...q,d}}
+    if(best&&(best.x!==o.x||best.y!==o.y)){o.x=best.x;o.y=best.y}}addLog(`${eName(e)} fuit, terrifié ! (tour perdu)`);return true}
+async function lichTurn(e,c,o,tg){const ms=monStats(o.t,o.lv),sk=ms.sk||{},me=eName(e),P=x=>eObj(x),t=tilesOf(o),end=()=>aiEnd(e,c),I=ms.I,ai=ms.ai;
+  lichAura(e,c,o,ms);if(S.G.cb!==c||!eAlive(e))return end();tg=tg.filter(x=>eAlive(x));if(!tg.length)return end();
+  lichEndurance(e,c,o);
+  const forced=tg.find(x=>P(x).tg),dt=(c.dt||{})[e.join('')]||{},top=Object.keys(dt).sort((a,b)=>dt[b]-dt[a])[0];
+  const near=x=>tg.filter(y=>!same(x,y)&&cheb(P(x),P(y))<=1).length,heal=x=>((c.heal||{})[x.join('')]?2:0);
+  const contact=()=>tg.filter(x=>eAlive(x)&&cheb(P(x),o)===1);
+  // ---- guerrière ----
+  if(ai==='liche_for'){let target=forced||pickScore(e,o,tg,x=>(x.join('')===top?3:0)+heal(x)+2*near(x));
+    const ct=contact();if(!forced&&ct.length&&!ct.some(y=>same(y,target))){const d=die(6);if(d<=3){target=ct[0];aiLog(`${me} — 1d6 = ${d} : frappe l’adversaire au contact`)}else aiLog(`${me} — 1d6 = ${d} : fonce vers sa cible`)}
+    if(cheb(P(target),o)>1){const pl=planTo(e,P(target),c.pm,1);if(!await entMove(e,pl.steps,true))return end()}
+    if(S.G.cb!==c||!eAlive(e)||!c.act)return end();const adj=contact();if(!adj.length)return end();if(!adj.some(x=>same(x,target)))target=adj[0];
+    const cost=id=>ppCost(id,sk[id]);
+    if(sk.tourbillon&&adj.length>=2&&o.pp>=cost('tourbillon')&&aiRoll(me,'Tourbillon',4*adj.length,14)){const r=sk.tourbillon,F=ms.F;o.pp-=cost('tourbillon');c.act=0;addLog(`${me} fait tournoyer son épée maudite !`);
+      for(const x of adj)attack(e,x,{extra:[Math.floor(F/2),Math.floor(F/2)+1,Math.floor(F/2)+2,Math.floor(F/2)+3,F][r-1],verb:'fauche'});return end()}
+    if(sk.coup_puissant&&o.pp>=cost('coup_puissant')){const r=sk.coup_puissant,F=ms.F,ex=[Math.floor(F/2),Math.floor(F/2)+2,F,F+3,F+4][r-1],avg=(ms.d+1)/2+ms.db+ex;
+      if(aiRoll(me,'Coup puissant',(avg>=ePv(target)?5:0)+(ePv(target)<P(target).mx/2||(eSheet(target)&&eSheet(target).pv<derive(eSheet(target)).pvMax/2)?3:0)-(o.pp<=cost('coup_puissant')?4:0),12)){o.pp-=cost('coup_puissant');c.act=0;attack(e,target,{extra:ex,crit19:r>=5,verb:'abat son épée maudite sur'});return end()}}
+    c.act=0;attack(e,target,{verb:'frappe de son épée maudite'});return end()}
+  // ---- mage et nécromancienne : sorts (Trait morbide, Nuage de mort, Trait magique) ----
+  let target=forced||pickScore(e,o,tg,ai==='liche_int'?(x=>(eShoots(x)?3:0)+2*near(x)+(x.join('')===top?2:0)):(x=>2*near(x)+heal(x)));
+  const engaged=contact().length>0;
+  if(ai==='liche_int'&&engaged&&c.bon&&sk.bouclier_arcanique&&!o.bou&&o.pp>=ppCost('bouclier_arcanique',sk.bouclier_arcanique)&&aiRoll(me,'Bouclier arcanique',0,8)){const r=sk.bouclier_arcanique;o.pp-=ppCost('bouclier_arcanique',r);c.bon=0;o.bou={v:skVal('bouclier_arcanique','def',r),t:2};addLog(`${me} s’entoure d’un bouclier arcanique.`)}
+  if(ai==='liche_sag'&&lichTerror(e,c,o,ms,tg))return end();
+  const rgTF=sk.trait_feu?skVal('trait_feu','rg',sk.trait_feu):5,rgTM=sk.trait_magique?skVal('trait_magique','rg',sk.trait_magique):5,sight=(q,tp,rg)=>inRg(q,tp,rg)&&los(t,q.x,q.y,tp.x,tp.y);
+  // placement : à distance si personne au contact (mage : à portée, à 3 cases au moins ; nécro : à 4 cases au moins, le plus de morts-vivants dans son aura)
+  if(!engaged){const tp=P(target),minD=ai==='liche_sag'?4:3,rad=[2.5,3,3.5,4,4.5][lichR(o.lv)-1];let best=null;
+    for(const q of reachCells(e,c.pm)){const dmin=Math.min(...tg.map(x=>cheb(P(x),q)));let sc=(sight(q,tp,rgTF)?20:0)+Math.min(dmin,minD)*10-q.c*0.5;
+      if(ai==='liche_sag')sc+=3*S.G.mo.filter(m=>m.id!==o.id&&m.f===c.f&&m.rx===c.rx&&m.ry===c.ry&&isUnd(m)&&(m.pv>0||m.ko)&&rdist(m,q)<=rad).length;if(!best||sc>best.sc)best={...q,sc}}
+    if(best&&(best.x!==o.x||best.y!==o.y)){if(!await entMove(e,pathTo(e,best.x,best.y),true))return end()}}
+  if(S.G.cb!==c||!eAlive(e)||!c.act)return end();
+  // Nuage de mort (ne touche pas les morts-vivants ; la nécromancienne : une fois par combat)
+  if(sk.boule_feu&&o.pp>=ppCost('boule_feu',sk.boule_feu)&&!(ai==='liche_sag'&&o.nuage)){const r=sk.boule_feu,rg=skVal('boule_feu','rg',r),h=(skVal('boule_feu','zone',r)-1)/2;let best=null;
+    for(let y=1;y<RH-1;y++)for(let x=1;x<RW-1;x++){if(!inRg(o,{x,y},rg)||!los(t,o.x,o.y,x,y))continue;const n=tg.filter(q=>Math.max(Math.abs(P(q).x-x),Math.abs(P(q).y-y))<=h).length;if(n>=2&&(!best||n>best.n))best={x,y,n}}
+    if(best&&aiRoll(me,'Nuage de mort',4*best.n,14)){o.pp-=ppCost('boule_feu',r);o.nuage=1;c.act=0;const [k,dd]=skVal('boule_feu','dice',r);addLog(`${me} libère un nuage de mort !`);
+      for(const x of entsIn(c.f,c.rx,c.ry).filter(q=>eAlive(q)&&!(q[0]==='m'&&isUnd(eObj(q)))&&Math.max(Math.abs(P(q).x-best.x),Math.abs(P(q).y-best.y))<=h)){let dm=Math.floor(I/2);for(let i=0;i<k;i++)dm+=die(dd);attack(e,x,{spell:1,flat:dm,verb:'asphyxie'})}
+      return end()}}
+  const tp=P(target);
+  if(sk.trait_feu&&o.pp>=ppCost('trait_feu',sk.trait_feu)&&sight(o,tp,rgTF)){const r=sk.trait_feu,[k,dd]=skVal('trait_feu','dice',r),cost=ppCost('trait_feu',r),avg=k*(dd+1)/2+Math.floor(I/2);
+    if(aiRoll(me,'Trait morbide',(avg>=ePv(target)?4:0)-(o.pp<=cost?4:0),8)){o.pp-=cost;c.act=0;let dm=Math.floor(I/2);for(let i=0;i<k;i++)dm+=die(dd);attack(e,target,{spell:1,flat:dm,verb:'flétrit d’un trait morbide'});if(r>=5&&eAlive(target)){tp.brn=2;addLog(`${eName(target)} pourrit sur pied.`)}return end()}}
+  if(sk.trait_magique&&sight(o,tp,rgTM)){const r=sk.trait_magique,dm=Math.max(1,[Math.floor(I/4),Math.floor(I/4)+1,Math.floor(I/3),Math.floor(I/3)+2,Math.floor(I/3)+2][r-1]);c.act=0;attack(e,target,{spell:1,flat:dm,verb:'lance un trait magique sur'});return end()}
+  if(!engaged){const pl=planTo(e,tp,c.pm,rgTM);await entMove(e,pl.steps,true)}return end()}
+// morts-vivants : Endurance morbide (comme Endurance, un dé plus fort : d12) et Frappe bonus morbide (une attaque gratuite par tour, rang = utilisations par combat)
+function morbidHeal(e,c,o,ms){const r=(ms.msk||{}).endurance_morbide;if(!r||!c.bon||o.pv>=o.mx/2||(o.endU|0)>=(r>=5?2:1))return;
+  const n=r>=3?2:1,h=Math.min(o.mx-o.pv,sumD(n,12)+o.lv+(r===2||r>=4?2:0));o.endU=(o.endU|0)+1;c.bon=0;o.pv+=h;addLog(`${eName(e)} rassemble ses os (Endurance morbide) : +${h} PV.`);aiLog(`${eName(e)} — Endurance morbide R${r}`)}
+function morbidStrike(e,c){const o=eObj(e);if(!o||e[0]!=='m'||S.G.cb!==c||!eAlive(e))return;const ms=monStats(o.t,o.lv),r=(ms.msk||{}).frappe_bonus_morbide;if(!r||(o.fbU|0)>=r||o.fbT===c.rd+':'+c.id)return;
+  const t=opponents(e,entsIn(c.f,c.rx,c.ry)).filter(x=>eAlive(x)&&cheb(eObj(x),o)===1);if(!t.length)return;o.fbU=(o.fbU|0)+1;o.fbT=c.rd+':'+c.id;aiLog(`${eName(e)} — Frappe bonus morbide (${o.fbU}/${r})`);attack(e,t.sort((a,b)=>ePv(a)-ePv(b))[0],{verb:'enchaîne une frappe sur'})}
 async function creatureTurn(e,c,o,tg){
   const ms=monStats(o.t,o.lv),ai=ms.ai,me=eName(e),P=x=>eObj(x),here=entsIn(c.f,c.rx,c.ry),sk=ms.sk||{};if(o.pp==null)o.pp=ms.pp||0;
-  if(ai==='mimique')return mimicTurn(e,c,o,tg);if(ai==='gob_dex'||ai==='orc_dex')return gobArcher(e,c,o,tg);if(ai==='troll_for'||ai==='troll_con')return trollTurn(e,c,o,tg);if(ai==='gob_sag')return gobChaman(e,c,o,tg);if(ai==='gob_int')return gobSorcier(e,c,o,tg);
+  if(ms.und)morbidHeal(e,c,o,ms);
+  if(ai==='mimique')return mimicTurn(e,c,o,tg);if(ai&&ai.startsWith('liche_'))return lichTurn(e,c,o,tg);if(ai==='cer_int'||ai==='cer_for')return cerTurn(e,c,o,tg);if(ai==='gob_dex'||ai==='orc_dex')return gobArcher(e,c,o,tg);if(ai==='troll_for'||ai==='troll_con')return trollTurn(e,c,o,tg);if(ai==='gob_sag')return gobChaman(e,c,o,tg);if(ai==='gob_int')return gobSorcier(e,c,o,tg);
   const allies=here.filter(x=>!same(x,e)&&eAlive(x)&&eSide(x)===eSide(e));
   const engaged=x=>allies.some(a=>cheb(P(a),P(x))===1);
   const contact=tg.filter(x=>cheb(P(x),o)===1),cost=id=>ppCost(id,sk[id]);
@@ -843,6 +1070,7 @@ async function aiTurn(e){
 function selfOptions(n){const p=pjOf(n),s=sh(n);if(!p||!p.on||s.ko||!s.ok)return [];const out=[],c=S.G.cb,fight=inCbt(p);
   if(fight){if(!isCur(n))return [];
     if(c.act)out.push({v:'dash',label:'+5 PM (action)'},{v:'dis',label:'Désengagement (action)'});
+    if(c.act&&grabOf(['p',n]))out.push({v:'degage',label:'Se dégager de l’étreinte (action)'});
     if(c.act&&s.unl)out.push({v:'reload',label:'Recharger l’arbalète (action)'});
     for(const id in skAll(s)){const K=SKILLS[id],r=skR(s,id);if(!K||!r)continue;const cst=skPP(s,id);if(s.pp<cst||usesLeft(s,id)<=0)continue;
       const self=K.k==='soi'||(id==='bouclier_arcanique'&&r>=5);if(!self||id==='detection')continue;
@@ -892,6 +1120,10 @@ function options(n,t){
     const RL=c&&c.rel;if(fight&&RL&&RL.n===n&&SKILLS[RL.id].k==='soutien'&&RL.ex!==T2.join('')&&inRange(p,pos,skVal(RL.id,'rg',RL.r)))out.push({v:'rel',label:`${SKILLS[RL.id].nom} R${RL.r} (relance gratuite)`});
   }
   if(t.k==='stele'&&d===1)out.push({v:'read',label:'Déchiffrer la stèle'});
+  if(t.k==='spe')out.push({v:'spe',label:'Parler au spectre'});
+  if(t.k==='cer'){const k=S.G.cer.find(q=>q.id===t.id);if(k&&!k.open&&!fight&&d===1){out.push({v:'opencer',label:'Ouvrir le cercueil'});const s=sh(n);
+    if(skR(s,'ident_pieges')&&s.pp>=ppCost('ident_pieges',skR(s,'ident_pieges')))out.push({v:'idcer',label:`Identifier les pièges R${skR(s,'ident_pieges')}`});
+    if(skR(s,'desarmer_pieges')&&s.pp>=ppCost('desarmer_pieges',skR(s,'desarmer_pieges')))out.push({v:'discer',label:`Désarmer les pièges R${skR(s,'desarmer_pieges')}`})}}
   if(t.k==='cof'){const k=S.G.cof.find(q=>q.id===t.id);if(k&&!k.open&&!fight){if(d===1)out.push({v:'openc',label:'Ouvrir le coffre'});if(d<=1)out.push({v:'hitc',label:'Frapper le coffre'})}}
   if(t.k==='pillar'&&d===1)out.push({v:'search',label:'Fouiller le pilier'});
   if(t.k==='guard'&&d===1&&!fight)out.push({v:'talk',label:'Parler'});
@@ -941,6 +1173,7 @@ function doAct0(n,v,t){
   else if(v==='attack'){useAct(n);attack(['p',n],E2)}
   else if(v==='wake'){const o=eObj(E2);o.calm=0;delete s.bf.hid;if(E2[0]==='n'&&o.att==='neutre'){o.att='ennemi';addLog(`${eName(E2)} devient hostile !`)}else addLog(`${pname(n)} attaque ${eName(E2)} !`)}
   else if(v==='read')readStele(pname(n),t.id);
+  else if(v==='spe'){addLog('« Je ne garde qu’un secret, et je te l’ai confié… »');readStele('Le spectre paisible',t.st)}
   else if(v==='search'){const room=roomOf(p.f,p.rx,p.ry),lv=room.lever,L=lv&&S.D.links[lv.link];
     if(lv&&PILLARS6[lv.p][0]===t.x&&PILLARS6[lv.p][1]===t.y){if(opened(L))addLog('Le levier caché a déjà été actionné.');
       else{addLog(`${pname(n)} trouve un levier caché dans le pilier et l’abaisse. Au loin, une grille se lève.`);onOpen(L)}}
@@ -950,6 +1183,8 @@ function doAct0(n,v,t){
   else if(v==='reload'){if(!useAct(n))return changed();delete s.unl;addLog(`${pname(n)} recharge son arbalète.`)}
   else if(v==='kick'){if(!useAct(n))return changed();kick(n,E2)}
   else if(v==='dash'){useAct(n);c.pm+=5;addLog(`${pname(n)} se précipite (+5 PM).`)}
+  else if(v==='degage'){const m=grabOf(['p',n]);useAct(n);if(!m)return;const d=die(20),b=Math.max(car(s,'for'),car(s,'dex')),dd=10+Math.floor(monStats(m.t,m.lv).F/2);
+    if(d+b>=dd){delete p.grab;c.pm=derive(s).pm;addLog(`${pname(n)} se dégage de l’étreinte (${d}+${b} contre ${dd}).`)}else addLog(`${pname(n)} n’arrive pas à se dégager (${d}+${b} contre ${dd}).`)}
   else if(v==='dis'){useAct(n);c.dis=1;addLog(`${pname(n)} se désengage : pas d’attaque d’opportunité ce tour.`)}
   else if(v==='end'){addLog(`${pname(n)} termine son tour.`);advance()}
   else if(v.startsWith('use:'))useItem(n,+v.slice(4));
@@ -957,6 +1192,7 @@ function doAct0(n,v,t){
   else if(v==='hire')hireMerc(n);
   else if(v==='take'){for(const g of groundNear(p))take(n,g)}
   else if(v==='take1'){const g=S.G.gd.find(q=>q.id===t.id);if(g)take(n,g)}
+  else if(v==='opencer'||v==='idcer'||v==='discer'){const k=S.G.cer.find(q=>q.id===t.id);if(k){if(v==='opencer')openCoffin(n,k);else if(v==='idcer')identCoffin(n,k);else disarmCoffin(n,k)}}
   else if(v==='openc'||v==='hitc'){const k=S.G.cof.find(q=>q.id===t.id);if(k)openChest(n,k,v==='openc')}
   else if(v.startsWith('sk:')||v==='rel'){let id,r,free=false;
     if(v==='rel'){const RL=c&&c.rel;if(!RL||RL.n!==n)return;id=RL.id;r=RL.r;free=true;c.rel=null}else{id=v.slice(3);r=skR(s,id)}
@@ -1007,6 +1243,7 @@ function doSkill(n,id,r,E2,ZC){const Z=ZC||E2;const s=sh(n),p=pjOf(n),c=S.G.cb,F
   case 'charge':c.pm+=V('pm');c.chg=1;c.chgD=V('dmg');c.chgSafe=r>=5;addLog(`${nm} charge (+${V('pm')} PM).`);break;
   case 'tourbillon':{const ex=[fl(F/2),fl(F/2)+1,fl(F/2)+2,fl(F/2)+3,F][r-1];addLog(`${nm} tournoie !`);for(const Y of meleeFoes(A))attack(A,Y,{extra:ex,verb:'balaie'});break}
   case 'provocation':{const rad=V('rad');let k=0;for(const x of entsIn(p.f,p.rx,p.ry)){if(eSide(x)!=='foe'||!eAlive(x)||cheb(eObj(x),p)>rad)continue;
+      if(x[0]==='m'&&MONSTERS[eObj(x).t].nat==='squelette'){addLog(`${eName(x)} ignore la provocation (squelette).`);continue}
       const t=die(10)+C+V('bon'),dd=creatureCon(x);if(t>=dd){eObj(x).prov={n,t:V('dur')};k++}}
     addLog(k?`${nm} provoque ${k} ennemi(s) : ils doivent le viser pendant ${V('dur')} tour(s).`:`${nm} provoque… sans effet.`);break}
   case 'endurance':healEnt(A,[die(10)+s.lv,die(10)+s.lv+2,die(10)+die(10)+s.lv,die(10)+die(10)+s.lv+2,die(10)+die(10)+s.lv+2][r-1],null);break;
@@ -1017,7 +1254,7 @@ function doSkill(n,id,r,E2,ZC){const Z=ZC||E2;const s=sh(n),p=pjOf(n),c=S.G.cb,F
     if(room.lever&&!opened(S.D.links[room.lever.link]))out.push('un mécanisme dans l’un des piliers (il apparaît maintenant)');
     const car2=[...S.G.mo.filter(m=>m.pv>0&&m.f===p.f&&m.rx===p.rx&&m.ry===p.ry&&m.ks&&m.ks.length),...S.G.np.filter(q=>q.f===p.f&&q.rx===p.rx&&q.ry===p.ry&&q.ks&&q.ks.length)];
     for(const m of car2){m.kv=1;out.push(`${m.s?m.s.nm:mname(m)} porte une clef`)}
-    const mims=(S.G.cof||[]).filter(k=>k.mim&&!k.open&&k.f===p.f&&k.rx===p.rx&&k.ry===p.ry);for(const k of mims){k.det=k.det||[];if(!k.det.includes(n))k.det.push(n)}if(mims.length)out.push('quelque chose qu’il est seul à voir');
+    const mims=[...(S.G.cof||[]).filter(k=>k.mim&&!k.open&&k.f===p.f&&k.rx===p.rx&&k.ry===p.ry),...(S.G.cer||[]).filter(k=>k.trap&&!k.seal&&!k.open&&k.f===p.f&&k.rx===p.rx&&k.ry===p.ry)];for(const k of mims){k.det=k.det||[];if(!k.det.includes(n))k.det.push(n)}if(mims.length)out.push('quelque chose qu’il est seul à voir');
     addLog(out.length?`${nm} détecte : ${out.join(' ; ')}.`:`${nm} ne détecte rien de caché ici (aucun déclencheur).`);break}
   }}
 // discrétion : à l'entrée dans une salle occupée, jet contre le DD de chaque créature hostile
@@ -1071,7 +1308,13 @@ function validatePend(f,rx,ry){const k=rkey(f,rx,ry),P=S.G.pd[k];if(!P)return;de
 // le groupe quitte une salle : ce qui reste au sol est oublié ; si elle est irrésolue, ses créatures et les gains en attente aussi
 function leaveRoom(f,rx,ry){if(pjsIn(f,rx,ry).length)return;
   if(S.G.acid)delete S.G.acid[`${f},${rx},${ry}`];
-  S.G.gd=S.G.gd.filter(g=>!(g.f===f&&g.rx===rx&&g.ry===ry));if(isRes(f,rx,ry))return;
+  S.G.gd=S.G.gd.filter(g=>!(g.f===f&&g.rx===rx&&g.ry===ry));
+  // une salle quittée ne garde rien d'autre que son état résolu / irrésolu : coffres et mimiques effacés ;
+  // irrésolue, elle pourra en retirer de nouveaux en y revenant
+  if(S.G.cof)S.G.cof=S.G.cof.filter(k=>!(k.f===f&&k.rx===rx&&k.ry===ry));if(S.G.cer)S.G.cer=S.G.cer.filter(k=>!(k.f===f&&k.rx===rx&&k.ry===ry));
+  if(!isRes(f,rx,ry)&&S.G.cerR)S.G.cerR=S.G.cerR.filter(k=>k!==`${f},${rx},${ry}`);
+  if(!isRes(f,rx,ry)&&S.G.cofR)S.G.cofR=S.G.cofR.filter(k=>k!==`${f},${rx},${ry}`);
+  if(isRes(f,rx,ry))return;
   const here=m=>m.f===f&&m.rx===rx&&m.ry===ry;
   S.G.mo=S.G.mo.filter(m=>!here(m));S.G.np=S.G.np.filter(q=>!(here(q)&&q.att==='ennemi'));
   const k=rkey(f,rx,ry),P=S.G.pd[k];if(!P)return;delete S.G.pd[k];let lost=Object.values(P.x).some(v=>v)||Object.values(P.g).some(v=>v);
@@ -1084,11 +1327,16 @@ function spawnRoom(f,rx,ry,from){if(!isAuto()||isRes(f,rx,ry)||safeRoom(f,rx,ry)
   if(!objs.some(o=>!o.done)&&Math.random()<0.6)return;
   const D=difOf(),k=f+1,pjs=pjsIn(f,rx,ry),nP=Math.max(1,pjs.filter(p=>sh(p.n).ok).length),budget=0.7*nP*D.k;
   // groupe d'apparition de la zone : seules les créatures complètes (fiche, IA, image) apparaissent ; la mimique ne vient que des coffres
-  const grp=SPAWN_GROUPS[spawnGroupOf(f,rx,ry)],types=Object.keys(MONSTERS).filter(t=>MONSTERS[t].complete&&grp.fam.includes(MONSTERS[t].nat));if(!types.length)return;
+  // groupe pas encore développé (aucune créature complète) : on descend au groupe précédent, jusqu'à un groupe jouable
+  const gAll=g=>Object.keys(MONSTERS).filter(t=>MONSTERS[t].complete&&SPAWN_GROUPS[g].fam.includes(MONSTERS[t].nat)),gTypes=g=>gAll(g).filter(t=>!LICH_TEAM[t]);
+  let gi=spawnGroupOf(f,rx,ry);const lichs=gAll(gi).filter(t=>LICH_TEAM[t]);let types=gTypes(gi);while(!types.length&&gi>0)types=gTypes(--gi);if(!types.length&&!lichs.length)return;const grp=SPAWN_GROUPS[gi];
   // budget en FP (référence : niveau de l'étage) ; niveau des créatures : étage −3 à +3 (5/10/20/30/20/10/5 %) ; 1 à 1,5 × PJ créatures, 12 au plus
   const foePJ=false,maxN=Math.min(12,Math.ceil(1.5*nP)),lvOf=()=>{let r=Math.random()*100,o=-3;for(const w of [5,10,20,30,20,10,5]){if((r-=w)<0)break;o++}return Math.max(1,Math.min(20,k+D.lv+Math.min(3,o)))};
   const picks=[];let left=budget;
-  while(picks.length<maxN){let got=null;for(let i=0;i<15&&!got;i++){const tt=pickR(types),lv=lvOf(),fp=fpVs(tt,lv,k);if(fp<=left+0.02)got={tt,lv,fp}}
+  // salle de liche (15 % des salles de son groupe) : la liche et toute son équipe de squelettes, au niveau le plus haut qui rentre dans le budget
+  if(lichs.length&&Math.random()<LICH_P){const L=pickR(lichs);for(let lv=lvOf();lv>=1;lv--){const team=[L,...LICH_TEAM[L]],cost=team.reduce((a,t)=>a+fpVs(t,lv,k),0);
+    if(cost<=left+0.02){for(const tt of team)picks.push({tt,lv,fp:fpVs(tt,lv,k)});left-=cost;addLog(`Une ${MONSTERS[L].nom.toLowerCase()} se dresse avec sa garde !`);break}}}
+  while(picks.length<maxN&&types.length){let got=null;for(let i=0;i<15&&!got;i++){const tt=pickR(types),lv=lvOf(),fp=fpVs(tt,lv,k);if(fp<=left+0.02)got={tt,lv,fp}}
     if(!got){if(!picks.length){const lv=Math.max(1,k+D.lv),tt=types.slice().sort((a,b)=>fpVs(a,lv,k)-fpVs(b,lv,k))[0];got={tt,lv,fp:fpVs(tt,lv,k)}}else break}
     picks.push(got);left-=got.fp}
   const t=roomTiles(S.D,f,roomOf(f,rx,ry)),B=bodies(f,rx,ry,[]),seen=reach8(t,from,new Set()),cells=[];
@@ -1115,8 +1363,20 @@ function checkDif(){const dv=S.G.dv;if(!dv||S.G.cb)return;const act=activePJ();i
 // pas pour les votes ni pour la règle des 50 % aux portes. Il joue seul en combat et ne se déplace pas de lui-même hors combat.
 const isMerc=n=>!!(pjOf(n)&&pjOf(n).mc);
 const freeSlot=()=>S.G.pj.find(p=>!p.on&&!p.peer&&!p.mc&&!(S.G.ch[p.n-1]&&S.G.ch[p.n-1].ok));
-function hireMerc(n){const q=freeSlot();if(!q)return fail('Aucune place libre pour un mercenaire (8 places prises).');
-  const s=newSheet();s.po=0;s.bag=['epee_courte','arc_court'];s.pt=0;s.off={};S.G.ch[q.n-1]=s;q.mc=n;q.peer=null;q.tg=0;q.ctl=0;placeNear(q.n,pjOf(n));
+// créatures présentes à l'arrivée : les autres PJ se placent près du PJ 1, à plus de 3 cases de tout ennemi, jamais collés (haut, bas, gauche, droite) à un autre PJ
+const bagCap=()=>S.G&&S.G.solo?BAG*S.G.solo:BAG;
+// donjon solo : un sac commun (10 × nombre de PJ) et une bourse commune ; chaque fiche pointe sur le même sac, l'or est réparti à chaque mise à jour
+function soloShare(){const G=S.G;if(!G||!G.solo)return;G.sac=G.sac||[];if(G.bourse==null)G.bourse=0;let p=G.bourse;
+  for(const s of G.ch){if(!s)continue;if(s.bag!==G.sac){for(const id of s.bag)G.sac.push(id);s.bag=G.sac}p+=(s.po|0)-(s._ps==null?0:s._ps)}
+  p=Math.max(0,p);for(const s of G.ch)if(s){s.po=p;s._ps=p}G.bourse=p}
+function soloRegroup(f,rx,ry){let lead=pjOf(S.sel);if(!lead||!ON(lead,f,rx,ry)||sh(lead.n).ko)lead=pjOf(1);if(!lead||!ON(lead,f,rx,ry))return;/* autour du PJ sous contrôle */const foes=S.G.mo.filter(m=>m.pv>0&&m.f===f&&m.rx===rx&&m.ry===ry);if(!foes.length)return;
+  const t=roomTiles(S.D,f,roomOf(f,rx,ry)),others=S.G.pj.filter(q=>q.n!==lead.n&&ON(q,f,rx,ry)),placed=[[lead.x,lead.y]];
+  const B=bodies(f,rx,ry,others.map(q=>q.n)),far=(x,y)=>foes.every(m=>cellsOf(m).every(([a,b])=>Math.max(Math.abs(a-x),Math.abs(b-y))>3));
+  const cells=[];for(let y=1;y<RH-1;y++)for(let x=1;x<RW-1;x++){const i=y*RW+x;if(t[i]===T.FLOOR&&!B.has(i)&&far(x,y))cells.push([x,y,Math.max(Math.abs(x-lead.x),Math.abs(y-lead.y))+Math.hypot(x-lead.x,y-lead.y)/100])}
+  cells.sort((a,b)=>a[2]-b[2]);
+  for(const q of others){if(sh(q.n).ko)continue;const c=cells.find(([x,y])=>!placed.some(([a,b])=>(a===x&&b===y)||(Math.abs(a-x)+Math.abs(b-y)===1)));if(!c)continue;delete PATH[q.n];q.x=c[0];q.y=c[1];placed.push([c[0],c[1]])}}
+function hireMerc(n){if(S.G.solo)return fail('Pas de mercenaire en donjon solo.');const q=freeSlot();if(!q)return fail('Aucune place libre pour un mercenaire (8 places prises).');
+  const s=newSheet();s.po=0;s.bag=[];s.mcw=1;s.pt=0;s.off={};S.G.ch[q.n-1]=s;q.mc=n;q.peer=null;q.tg=0;q.ctl=0;placeNear(q.n,pjOf(n));
   addLog(`${pname(n)} engage un mercenaire (place PJ ${q.n}). Ouvre sa fiche en le touchant pour le créer.`)}
 function fireMerc(m){const q=pjOf(m),nm=pname(m);S.G.ch[m-1]=null;q.on=0;q.mc=0;delete PATH[m];
   const c=S.G.cb;if(c){const j=c.ord.findIndex(x=>x[0]==='p'&&x[1]===m);if(j>=0){const cur=j===c.i;c.ord.splice(j,1);if(j<c.i||cur)c.i--;if(cur)advance()}}
@@ -1124,9 +1384,9 @@ function fireMerc(m){const q=pjOf(m),nm=pname(m);S.G.ch[m-1]=null;q.on=0;q.mc=0;
 // le propriétaire se déconnecte : ses mercenaires passent aux ordres d'un autre PJ connecté
 function reassignMercs(n){const to=S.G.pj.find(q=>q.peer&&!q.mc&&q.n!==n);for(const q of S.G.pj)if(q.mc===n&&to){q.mc=to.n;addLog(`${pname(q.n)} passe aux ordres de ${pname(to.n)}.`)}}
 function giveTo(n,m,i){const s=sh(n),id=s.bag[i];if(pjOf(m).mc!==n)return fail('Ce n’est pas ton mercenaire.');if(!id)return;if(inCbt(pjOf(n)))return fail('Hors combat seulement.');
-  const t=sh(m);if(t.bag.length>=BAG)return fail('Le sac du mercenaire est plein.');s.bag.splice(i,1);t.bag.push(id);addLog(`${pname(n)} donne ${ITEMS[id].nom} à ${pname(m)}.`)}
+  const t=sh(m);if(t.bag.length>=bagCap())return fail('Le sac du mercenaire est plein.');s.bag.splice(i,1);t.bag.push(id);addLog(`${pname(n)} donne ${ITEMS[id].nom} à ${pname(m)}.`)}
 function takeBack(m,i){const o=pjOf(m).mc,t=sh(m),id=t.bag[i];if(!o||!id)return;if(inCbt(pjOf(m)))return fail('Hors combat seulement.');const s=sh(o);
-  if(s.bag.length>=BAG)return fail('Ton sac est plein.');t.bag.splice(i,1);s.bag.push(id);addLog(`${pname(o)} reprend ${ITEMS[id].nom} à ${pname(m)}.`)}
+  if(s.bag.length>=bagCap())return fail('Ton sac est plein.');t.bag.splice(i,1);s.bag.push(id);addLog(`${pname(o)} reprend ${ITEMS[id].nom} à ${pname(m)}.`)}
 // tour d'un mercenaire : potion sous le seuil de PV, soin d'un allié debout sous la moitié de ses PV, sinon combat comme les créatures
 async function aiMerc(e){const c=S.G.cb,n=e[1],s=sh(n);if(!c||!eAlive(e)){advance();return changed()}
   INREQ=true;try{
@@ -1156,7 +1416,7 @@ const gdName=g=>g.k==='po'?g.v+' po':g.k==='key'?'clef '+S.D.items[g.v].name:ITE
 const groundNear=p=>S.G.gd.filter(g=>g.f===p.f&&g.rx===p.rx&&g.ry===p.ry&&Math.max(Math.abs(g.x-p.x),Math.abs(g.y-p.y))<=1);
 // ramasser : hors combat, une fois les ennemis de la salle vaincus ; en attente tant que la salle est irrésolue
 function take(n,g){const p=pjOf(n),s=sh(n),res=isRes(p.f,p.rx,p.ry);if(inCbt(p)||foeAlive(p.f,p.rx,p.ry))return fail('Il reste des ennemis.');
-  if(g.k==='it'&&s.bag.length>=BAG)return fail('Sac plein.');
+  if(g.k==='it'&&s.bag.length>=bagCap())return fail('Sac plein.');
   S.G.gd=S.G.gd.filter(q=>q!==g);
   if(g.k==='key'){if(!S.G.tk.includes(g.v)){S.G.tk.push(g.v);S.G.inv.k.push(S.D.items[g.v].name)}}
   else if(g.k==='po'){if(res){s.po+=g.v;s.tp=(s.tp||0)+g.v}else{const P=pendOf(p.f,p.rx,p.ry);P.g[n]=(P.g[n]||0)+g.v}}
@@ -1164,13 +1424,16 @@ function take(n,g){const p=pjOf(n),s=sh(n),res=isRes(p.f,p.rx,p.ry);if(inCbt(p)|
   addLog(`${pname(n)} ramasse ${gdName(g)}${!res&&g.k!=='key'?' (en attente)':''}.`)}
 // jeter un objet du sac : hors combat, il tombe aux pieds du personnage
 // réinitialiser une fiche (hors combat) : tout est effacé, le joueur garde sa place et recrée son personnage
+// réinitialiser une fiche : il faut porter au moins 20 po de valeur (or + équipement + sac), pour éviter de donner son matériel puis de repartir avec 20 po neufs
+const sheetWorth=s=>(S.G.solo?0:(s.po|0))+[...Object.values(s.eq||{}),...(S.G.solo?[]:(s.bag||[]))].reduce((a,id)=>a+((ITEMS[id]&&ITEMS[id].prix)|0),0);
 function resetSheet(n){const p=pjOf(n),s=S.G.ch[n-1];if(!s)return;if(inCbt(p))return fail('Hors combat seulement.');const nm=s.nm;
+  if(s.ok&&sheetWorth(s)<GR.START_PO)return fail(`Réinitialisation refusée : ${nm} doit porter au moins ${GR.START_PO} po de valeur (or et équipement : ${sheetWorth(s)} po).`);
   S.G.ch[n-1]=null;for(const k in S.G.pd){const P=S.G.pd[k];delete P.x[n];delete P.g[n];delete P.i[n]}
   if(S.G.dlg&&S.G.dlg.pj===n)S.G.dlg=null;if(S.G.dv)delete S.G.dv[n];addLog(`La fiche de ${nm||'PJ '+n} est réinitialisée.`)}
 // outils du MJ : donner un objet, monter ou descendre un PJ d'un niveau
 // outil MJ : objet tiré au hasard à l'étage (« __mag » = forcément magique, « __loot » = butin normal)
 function mjPick(id,f){if(id!=='__mag'&&id!=='__loot')return id;let x=rollLoot(f+1),g=0;while(id==='__mag'&&!x.includes('.')&&g++<50)x=rollLoot(f+1);return x}
-function mjGive(n,id){const s=sh(n);id=mjPick(id,pjOf(n).f);if(!ITEMS[id]||!s.ok)return fail('Choisis un PJ avec une fiche.');if(s.bag.length>=BAG)return fail('Sac plein.');s.bag.push(id);addLog(`Le MJ donne ${ITEMS[id].nom} à ${pname(n)}.`)}
+function mjGive(n,id){const s=sh(n);id=mjPick(id,pjOf(n).f);if(!ITEMS[id]||!s.ok)return fail('Choisis un PJ avec une fiche.');if(s.bag.length>=bagCap())return fail('Sac plein.');s.bag.push(id);addLog(`Le MJ donne ${ITEMS[id].nom} à ${pname(n)}.`)}
 function mjLevel(n,d){const s=sh(n);if(!s.ok)return fail('Ce PJ n’a pas de fiche.');
   if(d>0){if(s.lv>=20)return fail('Niveau 20 atteint.');s.lv++;const g=raceGain(s.r,s.lv);s.pc+=g[0];s.pk+=g[1];s.pv+=2;s.xp=0}
   else{if(s.lv<=1)return fail('Déjà au niveau 1.');const g=raceGain(s.r,s.lv);s.lv--;s.pc=Math.max(0,s.pc-g[0]);s.pk=Math.max(0,s.pk-g[1]);s.xp=0;const d2=derive(s);s.pv=Math.min(s.pv,d2.pvMax)}
@@ -1226,11 +1489,12 @@ function onPeersMJ(ch){
 }
 // champs ajoutés en V0.9 (valeurs par défaut si le salon n'a pas encore tout transmis)
 function fixSheet(q){if(!q)return;if(q.bag)q.bag=q.bag.map(id=>OLD_ITEMS[id]||id).filter(id=>ITEMS[id]);if(q.eq)for(const k in q.eq){const id=OLD_ITEMS[q.eq[k]]||q.eq[k];if(ITEMS[id])q.eq[k]=id;else delete q.eq[k]}if(q.eq&&q.eq.hd){if(!q.eq.ca)q.eq.ca=q.eq.hd;delete q.eq.hd}if(q.sk)for(const id in q.sk)if(!SKILLS[id])delete q.sk[id]}
-function fixG(st,old){if((st.v|0)<5){if(st.dif!=null)st.dif++;st.v=5}if(!st.cof)st.cof=[];if(!st.cofR)st.cofR=[];if(!st.acid)st.acid={};if(!st.cofid)st.cofid=0;if(Array.isArray(st.ch))st.ch.forEach(fixSheet);if(Array.isArray(st.np))st.np.forEach(q=>fixSheet(q.s));for(const [k,v] of [['gd',[]],['pd',{}],['ws',{}],['sr',[]],['dv',{}]])if(st[k]==null)st[k]=old&&old[k]!=null?old[k]:v;if(st.over===undefined)st.over=null;if(!st.gid)st.gid=0;st.gd=st.gd.filter(g=>g.k!=='it'||ITEMS[g.v=OLD_ITEMS[g.v]||g.v]);for(const f in st.ws){const w=st.ws[f];for(const id in w)if(!ITEMS[id])delete w[id]}}
+function fixG(st,old){if((st.v|0)<5){if(st.dif!=null)st.dif++;st.v=5}if(!st.cof)st.cof=[];if(!st.cer)st.cer=[];if(!st.spe)st.spe=[];if(!st.cerR)st.cerR=[];if(!st.cerid)st.cerid=0;if(!st.cofR)st.cofR=[];if(!st.acid)st.acid={};if(!st.cofid)st.cofid=0;if(Array.isArray(st.ch))st.ch.forEach(fixSheet);if(Array.isArray(st.np))st.np.forEach(q=>fixSheet(q.s));for(const [k,v] of [['gd',[]],['pd',{}],['ws',{}],['sr',[]],['dv',{}]])if(st[k]==null)st[k]=old&&old[k]!=null?old[k]:v;if(st.over===undefined)st.over=null;if(!st.gid)st.gid=0;st.gd=st.gd.filter(g=>g.k!=='it'||ITEMS[g.v=OLD_ITEMS[g.v]||g.v]);for(const f in st.ws){const w=st.ws[f];for(const id in w)if(!ITEMS[id])delete w[id]}}
 // ================= sauvegarde =================
 const KEY='gb_mj_v6';
-function save(){if(S.role==='pj'||(S.G&&S.G.test))return;try{localStorage.setItem(KEY,JSON.stringify({G:S.G,role:S.role,code:S.code}))}catch(e){}}
-function loadSaved(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+// pas de sauvegarde automatique de la partie (elle n'était jamais relue et coûtait un enregistrement complet à chaque action)
+function save(){}
+try{localStorage.removeItem(KEY)}catch(e){}
 
 function say(n,t){t=String(t).replace(/[<>]/g,'').trim().slice(0,20);if(!t||!pjOf(n).on)return;S.G.sid=(S.G.sid||0)+1;S.G.say[n]=[t,S.G.sid];addLog(`${pname(n)} : « ${t} »`);changed()}
 // ---- vote de suppression d'une fiche (PJ absent) ----
@@ -1255,9 +1519,11 @@ function castVote(slot,ok){const v=S.G.vote;if(!v||!pjOf(slot).peer)return;v.yes
 // opérations sur une fiche (sa fiche ou celle de son mercenaire)
 function sheetDo(n,o){const s=sh(n),p=pjOf(n);
   if(o.op==='base')baseSheet(n,o.d);else if(o.op==='alloc'){if(inCbt(p))fail('Hors combat seulement.');else allocCar(s,Array.isArray(o.d)?o.d.map(v=>v|0):null,pname(n))}
+  else if(o.op==='preset')presetSheet(n,String(o.id));
   else if(o.op==='skills'){if(inCbt(p))fail('Hors combat seulement.');else learnSkills(s,Array.isArray(o.ids)?o.ids.map(String):null,pname(n))}
   else if(o.op==='equip')equip(n,o.i|0);else if(o.op==='unequip')unequip(n,String(o.sl));else if(o.op==='use'){if(isMerc(n))fail('Le mercenaire boit ses potions tout seul.');else doAct(n,'use:'+(o.i|0),null)}
   else if(o.op==='drop')dropItem(n,o.i|0);else if(o.op==='reset')resetSheet(n);
+  else if(o.op==='give'&&S.G.solo)fail('Sac commun : inutile de donner un objet.');
   else if(o.op==='give')giveTo(n,o.to|0,o.i|0);else if(o.op==='takeback')takeBack(n,o.i|0);
   else if(o.op==='pt'&&isMerc(n))s.pt=Math.max(0,Math.min(999,o.v|0));
   else if(o.op==='skoff'&&isMerc(n)&&s.sk[o.id]){s.off=s.off||{};if(o.on)delete s.off[o.id];else s.off[String(o.id)]=1}}
